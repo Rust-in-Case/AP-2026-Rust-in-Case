@@ -8,7 +8,7 @@ use contractors::islandtrait::island::{Island, IslandInit};
 use contractors::shared::{IslandId, Params, Round, Seed, ShipId};
 use rand::{Rng, RngExt, SeedableRng};
 use rand_chacha::ChaCha8Rng;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt::Debug;
 
 /// A reference [`Chart`]
@@ -71,14 +71,7 @@ impl Chart for RicChart {
         dbg!("Placed rocks");
 
         // 6. Connectivity Check: Verify clear water is fully connected without crossing rocks
-        if !Self::water_connected(
-            &map,
-            Cell {
-                q: -radius.cast_signed(),
-                r: 0,
-            },
-            &mut BTreeSet::new(),
-        ) {
+        if !Self::water_connected(&map) {
             return Err(GenError::WaterNotConnected);
         }
         dbg!("Water is connected");

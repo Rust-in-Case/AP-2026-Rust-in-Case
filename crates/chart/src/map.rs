@@ -86,11 +86,11 @@ impl RicMap {
             return Err(RicMapErr::InvalidRadius);
         }
 
-        let radius_int = i32::try_from(radius).map_err(|_| RicMapErr::InvalidRadius)?;
+        let center = Cell { q: 0, r: 0 };
 
         let _ = cells
             .iter()
-            .all(|(c, _)| c.q <= radius_int && c.q >= -radius_int && c.r <= radius_int && c.r >= -radius_int)
+            .all(|(c, _)| c.distance(center) <= radius)
             .ok_or(RicMapErr::CellsOutside);
 
         Ok(Self { radius, cells })

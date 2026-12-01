@@ -2,6 +2,7 @@
 #![deny(unsafe_code)]
 #![deny(clippy::pedantic)]
 
+mod conf;
 mod map;
 mod tests;
 

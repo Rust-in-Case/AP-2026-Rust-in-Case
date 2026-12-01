@@ -2,8 +2,9 @@
 #![deny(unsafe_code)]
 #![deny(clippy::pedantic)]
 
-mod conf;
+mod chart_ric;
 mod map;
 mod tests;
 
-pub mod chart_ric;
+pub use chart_ric::*;
+pub use map::*;

@@ -1,6 +1,6 @@
-use contractors::conformance::chart::MapUpdatableCells;
 use contractors::geometry::{Cell, Map, Terrain};
 use std::collections::BTreeMap;
+use std::fmt::Debug;
 use thiserror::Error;
 
 /// A reference [`Map`], used in [`RefChart`]
@@ -60,6 +60,13 @@ impl Map for RicMap {
     }
 }
 
+pub trait MapUpdatableCells: Map {
+    type MapErr: Debug;
+    fn update_cell(&mut self, cell: Cell, terrain: Terrain) -> Result<bool, Self::MapErr>;
+
+    fn cells(&self) -> BTreeMap<Cell, Terrain>;
+}
+
 impl RicMap {
     /// Checks if the radius is `<= (i32::MAX / 2)`
     pub fn radius_bound(radius: u32) -> bool {
@@ -107,6 +114,10 @@ impl MapUpdatableCells for RicMap {
 
         self.cells.insert(cell, terrain);
         Ok(true)
+    }
+
+    fn cells(&self) -> BTreeMap<Cell, Terrain> {
+        self.cells.clone()
     }
 }
 

@@ -12,18 +12,18 @@ dependencies = [
 [[package]]
 name = "ap-2026-common-code"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart#8f0a0e59a578cdbe91b6a839c1d068a2785666a2"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok#53b564a84898d31142aa3ff663535dd1cc173759"
 dependencies = [
- "ap-2026-common-code-clues 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart)",
- "ap-2026-common-code-conformance 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart)",
- "ap-2026-common-code-geometry 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart)",
+ "ap-2026-common-code-clues 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok)",
+ "ap-2026-common-code-conformance 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok)",
+ "ap-2026-common-code-geometry 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok)",
  "ap-2026-common-code-islandtrait",
  "ap-2026-common-code-logging",
- "ap-2026-common-code-messages 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart)",
- "ap-2026-common-code-shared 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart)",
- "ap-2026-common-code-shiptrait 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart)",
- "ap-2026-common-code-views 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart)",
- "ap-2026-common-code-wind 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart)",
+ "ap-2026-common-code-messages 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok)",
+ "ap-2026-common-code-shared 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok)",
+ "ap-2026-common-code-shiptrait 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok)",
+ "ap-2026-common-code-views 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok)",
+ "ap-2026-common-code-wind 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok)",
 ]
 
 [[package]]
@@ -44,9 +44,9 @@ dependencies = [
 [[package]]
 name = "ap-2026-common-code-clues"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart#8f0a0e59a578cdbe91b6a839c1d068a2785666a2"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok#53b564a84898d31142aa3ff663535dd1cc173759"
 dependencies = [
- "ap-2026-common-code-geometry 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart)",
+ "ap-2026-common-code-geometry 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok)",
 ]
 
 [[package]]
@@ -60,14 +60,11 @@ dependencies = [
 [[package]]
 name = "ap-2026-common-code-conformance"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart#8f0a0e59a578cdbe91b6a839c1d068a2785666a2"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok#53b564a84898d31142aa3ff663535dd1cc173759"
 dependencies = [
- "ap-2026-common-code-clues 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart)",
- "ap-2026-common-code-geometry 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart)",
- "ap-2026-common-code-islandtrait",
- "ap-2026-common-code-shared 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart)",
+ "ap-2026-common-code-geometry 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok)",
+ "ap-2026-common-code-shared 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok)",
  "rand",
- "rand_chacha",
  "thiserror",
 ]
 
@@ -79,9 +76,9 @@ source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.gi
 [[package]]
 name = "ap-2026-common-code-geometry"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart#8f0a0e59a578cdbe91b6a839c1d068a2785666a2"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok#53b564a84898d31142aa3ff663535dd1cc173759"
 dependencies = [
- "ap-2026-common-code-shared 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart)",
+ "ap-2026-common-code-shared 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok)",
  "thiserror",
 ]
 
@@ -97,21 +94,21 @@ dependencies = [
 [[package]]
 name = "ap-2026-common-code-islandtrait"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart#8f0a0e59a578cdbe91b6a839c1d068a2785666a2"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok#53b564a84898d31142aa3ff663535dd1cc173759"
 dependencies = [
- "ap-2026-common-code-clues 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart)",
- "ap-2026-common-code-shared 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart)",
+ "ap-2026-common-code-clues 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok)",
+ "ap-2026-common-code-shared 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok)",
 ]
 
 [[package]]
 name = "ap-2026-common-code-logging"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart#8f0a0e59a578cdbe91b6a839c1d068a2785666a2"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok#53b564a84898d31142aa3ff663535dd1cc173759"
 
 [[package]]
 name = "ap-2026-common-code-messages"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart#8f0a0e59a578cdbe91b6a839c1d068a2785666a2"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok#53b564a84898d31142aa3ff663535dd1cc173759"
 
 [[package]]
 name = "ap-2026-common-code-messages"
@@ -121,7 +118,7 @@ source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.gi
 [[package]]
 name = "ap-2026-common-code-shared"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart#8f0a0e59a578cdbe91b6a839c1d068a2785666a2"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok#53b564a84898d31142aa3ff663535dd1cc173759"
 
 [[package]]
 name = "ap-2026-common-code-shared"
@@ -131,7 +128,7 @@ source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.gi
 [[package]]
 name = "ap-2026-common-code-shiptrait"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart#8f0a0e59a578cdbe91b6a839c1d068a2785666a2"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok#53b564a84898d31142aa3ff663535dd1cc173759"
 
 [[package]]
 name = "ap-2026-common-code-shiptrait"
@@ -141,7 +138,7 @@ source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.gi
 [[package]]
 name = "ap-2026-common-code-views"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart#8f0a0e59a578cdbe91b6a839c1d068a2785666a2"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok#53b564a84898d31142aa3ff663535dd1cc173759"
 
 [[package]]
 name = "ap-2026-common-code-views"
@@ -151,10 +148,10 @@ source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.gi
 [[package]]
 name = "ap-2026-common-code-wind"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart#8f0a0e59a578cdbe91b6a839c1d068a2785666a2"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok#53b564a84898d31142aa3ff663535dd1cc173759"
 dependencies = [
- "ap-2026-common-code-geometry 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart)",
- "ap-2026-common-code-shared 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart)",
+ "ap-2026-common-code-geometry 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok)",
+ "ap-2026-common-code-shared 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok)",
  "rand",
 ]
 
@@ -196,7 +193,7 @@ dependencies = [
 name = "chart"
 version = "0.1.0"
 dependencies = [
- "ap-2026-common-code 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart)",
+ "ap-2026-common-code 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=conformance-feat-chart-ok)",
  "rand",
  "rand_chacha",
  "thiserror",

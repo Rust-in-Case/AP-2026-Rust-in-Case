@@ -1,8 +1,7 @@
-use crate::map::{RicMap, RicMapErr};
+use super::{MapUpdatableCells, RicMap, RicMapErr};
 use contractors::clues::{Axis, Bound, Clue};
 use contractors::conformance::chart::{
-    Action, Chart, GenErrItem, GenError, MapUpdatableCells, Outcome, RefChartTrait, Rejection, Report, ShipView,
-    SpectatorView,
+    Action, Chart, GenErrItem, GenError, Outcome, Rejection, Report, ShipView, SpectatorView,
 };
 use contractors::geometry::{Cell, Map, Terrain};
 use contractors::islandtrait::island::{Island, IslandInit};
@@ -27,10 +26,10 @@ pub struct RicChart {
 
 /// A reference [`Chart::ValidatedAction`]
 #[derive(Debug)]
-pub enum RefValidatedAction {}
+pub enum RicValidatedAction {}
 
 impl Chart for RicChart {
-    type ValidatedAction = RefValidatedAction;
+    type ValidatedAction = RicValidatedAction;
 
     /// Generate the archipelago, returns a [`GenError`] if some step fails
     ///
@@ -161,7 +160,7 @@ impl Chart for RicChart {
     }
 }
 
-impl RefChartTrait for RicChart {
+impl RicChart {
     /// Place `param.cliff_count` [`Terrain::Cliff`]
     ///
     /// # Errors
@@ -193,25 +192,28 @@ impl RefChartTrait for RicChart {
 
             let island_cell = (0..1).find_map(|_| {
                 let island_candidate = candidates.choose(rng)?;
-                let footprint: u8 = rng.random_range(1..=3);
 
                 let mut island_fp: Vec<Cell> = vec![];
 
-                if footprint == 1 {
-                    if Self::island_filter(*island_candidate, map, &island_fp) {
-                        island_fp.push(*island_candidate);
-                    }
-                } else {
-                    for _ in 2..=footprint {
-                        if let Some(cell) = island_candidate
-                            .ring(1)
-                            .filter(|c| map.contains(*c))
-                            .find(|c| Self::island_filter(*c, map, &island_fp))
-                        {
-                            island_fp.push(cell);
-                        } else {
-                            break;
-                        }
+                if Self::island_filter(*island_candidate, map, &island_fp) {
+                    island_fp.push(*island_candidate);
+                }
+
+                if island_fp.is_empty() {
+                    return None;
+                }
+
+                let footprint: u8 = rng.random_range(0..=2);
+
+                for _ in 2..=footprint {
+                    if let Some(cell) = island_candidate
+                        .ring(1)
+                        .filter(|c| map.contains(*c))
+                        .find(|c| Self::island_filter(*c, map, &island_fp))
+                    {
+                        island_fp.push(cell);
+                    } else {
+                        break;
                     }
                 }
 
@@ -579,15 +581,7 @@ impl RefChartTrait for RicChart {
             Ok(())
         }
     }
-}
 
-/// Trait used to implement islands
-pub trait RefChartIslands {
-    /// Creates a new [`Island`]
-    fn island_create(island_id: IslandId, clue: Clue, seed: Seed, params: Params) -> Box<dyn Island>;
-}
-
-impl RicChart {
     /// Assigns a [`Clue`] to an [`Island`]
     #[must_use]
     fn clues_assign<R: Rng>(
@@ -653,6 +647,7 @@ impl RicChart {
         Ok(cells)
     }
 
+    /// Creates an [`Island`]
     fn island_create(island_id: IslandId, clue: Clue, seed: Seed, params: Params) -> Box<dyn Island> {
         todo!()
     }

@@ -1,0 +1,10 @@
+[package]
+name = "protocol-stub"
+version.workspace = true
+edition = "2024"
+
+[dependencies]
+contractors.workspace = true
+
+[lints]
+workspace = true

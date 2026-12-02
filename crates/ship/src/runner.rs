@@ -1,32 +1,32 @@
-//! Il ciclo di vita della nave: riceve i messaggi dell'Admiralty, risponde
-//! entro la scadenza, termina su `GameOver`.
+//! Ship's lifecylce: receives messages from admirality,
+//! answers respecting the deadline, ends on `GameOver`
 //!
-//! È l'unico modulo che tocca i canali. La logica di ogni messaggio sta in
-//! [`Runner::handle`], che non usa canali né thread: si testa direttamente.
+//!
+//! all the messages logic is in [`Runner::handle`]
 
 use std::time::{Duration, Instant};
 
+use contractors::geometry::DefaultMap;
 use contractors::shared::Round;
 use crossbeam_channel::{Receiver, Sender};
 use protocol::{AdmiraltyToShip, ShipToAdmiralty};
 
-use crate::adapter;
+use crate::adapter::{self, Inbound, WelcomeInfo};
 use crate::memory::Knowledge;
 use crate::strategy::{self, Deadline};
 
-/// Quota della deadline che usiamo per pensare: il resto è margine per
-/// l'invio e per la latenza dello scheduler.
+// percentage of the deadline that we use to make computation (da migliorare (?TARARE I PESI?))
 const THINK_SHARE_PERCENT: u64 = 70;
 
-/// Gioca una partita. Ritorna quando arriva `GameOver` o quando
-/// l'Admiralty chiude uno dei due canali. Non va mai in panic.
-///
-/// Prende possesso delle due estremità: è il thread della nave a tenerle.
-#[allow(clippy::needless_pass_by_value)] // il thread deve possedere le sue estremità
-pub fn run(inbound: Receiver<AdmiraltyToShip>, outbound: Sender<ShipToAdmiralty>) {
+// Plays the game. returns on:
+//     - GameOver,
+//     - one channel is closed
+
+#[allow(clippy::needless_pass_by_value)] // to own
+pub fn run(inbound: Receiver<AdmiraltyToShip<DefaultMap>>, outbound: Sender<ShipToAdmiralty>) {
     let mut runner = Runner::default();
     for msg in &inbound {
-        let received_at = Instant::now(); // la deadline parte dalla ricezione
+        let received_at = Instant::now(); // our deadline is based on when we received it (è sempre corretto?)
         match runner.handle(msg, received_at) {
             Step::Continue => {}
             Step::Reply(reply) => {
@@ -41,7 +41,7 @@ pub fn run(inbound: Receiver<AdmiraltyToShip>, outbound: Sender<ShipToAdmiralty>
     log::warn!(target: runner.target(), "canale dall'Admiralty chiuso: esco");
 }
 
-/// Cosa fare dopo aver gestito un messaggio.
+// Enum to describe what the ship needs to do after a message
 #[derive(Debug)]
 pub(crate) enum Step {
     Continue,
@@ -49,8 +49,7 @@ pub(crate) enum Step {
     Stop,
 }
 
-/// Lo stato del runner: la conoscenza (dopo `Welcome`) e l'ultimo round a
-/// cui abbiamo risposto, per non rispondere due volte.
+// runner's state: knowledge, last round answered
 #[derive(Debug, Default)]
 pub(crate) struct Runner {
     knowledge: Option<Knowledge>,
@@ -64,16 +63,29 @@ impl Runner {
         self.log_target.as_deref().unwrap_or("ship")
     }
 
-    pub(crate) fn handle(&mut self, msg: AdmiraltyToShip, received_at: Instant) -> Step {
+    pub(crate) fn handle(&mut self, msg: Inbound, received_at: Instant) -> Step {
         log::debug!(target: self.target(), "ricevuto {msg:?}");
         match msg {
-            AdmiraltyToShip::Welcome(welcome) => {
+            AdmiraltyToShip::Welcome {
+                ship,
+                roster,
+                params,
+                map,
+                weather_seed,
+            } => {
                 if self.knowledge.is_some() {
                     log::warn!(target: self.target(), "secondo Welcome ignorato");
                     return Step::Continue;
                 }
-                self.log_target = Some(format!("ship::{}", welcome.ship.0));
-                self.knowledge = Some(adapter::knowledge_from_welcome(welcome));
+                self.log_target = Some(format!("ship::{}", ship.0));
+                let info = WelcomeInfo {
+                    ship,
+                    roster,
+                    params,
+                    map,
+                    weather_seed,
+                };
+                self.knowledge = Some(adapter::knowledge_from_welcome(info));
                 Step::Continue
             }
 
@@ -106,19 +118,16 @@ impl Runner {
                 view,
                 events,
                 inbox,
+                rejected,
             } => {
+                if !rejected.is_empty() {
+                    log::info!(target: self.target(), "round {round}: rifiutato {rejected:?}");
+                }
                 if let Some(k) = self.knowledge.as_mut() {
                     adapter::observe_view(k, round, &view);
                     adapter::observe_events(k, &events);
                     adapter::observe_inbox(k, &inbox);
-                }
-                Step::Continue
-            }
-
-            AdmiraltyToShip::Rejected { round, reason } => {
-                log::info!(target: self.target(), "round {round}: azione rifiutata ({reason:?})");
-                if let Some(k) = self.knowledge.as_mut() {
-                    adapter::observe_rejection(k, round, reason);
+                    adapter::observe_rejections(k, round, rejected);
                 }
                 Step::Continue
             }
@@ -127,49 +136,44 @@ impl Runner {
                 log::info!(target: self.target(), "fine partita al round {round}: {reason:?}");
                 Step::Stop
             }
-
-            // L'enum è #[non_exhaustive]: le varianti nuove si ignorano.
-            other => {
-                log::warn!(target: self.target(), "messaggio sconosciuto ignorato: {other:?}");
-                Step::Continue
-            }
         }
     }
 }
 
-/// Quanto tempo concedere a `decide`, dato il `deadline_ms` del round.
+// How much time do we have for computation
 fn think_time(deadline_ms: u32) -> Duration {
     Duration::from_millis(u64::from(deadline_ms) * THINK_SHARE_PERCENT / 100)
 }
 
 #[cfg(test)]
 mod tests {
+    use contractors::geometry::Cell;
     use contractors::shared::{Params, ShipId, TurnToken};
-    use protocol::{Action, EndReason, Rejection, ShipView, Welcome};
+    use protocol::{Action, EndReason, Rejection, SunkReason};
 
     use super::*;
-    use crate::adapter::tests::open_sea;
+    use crate::adapter::tests::{afloat_view, open_sea};
 
-    fn welcome() -> AdmiraltyToShip {
-        AdmiraltyToShip::Welcome(Welcome {
+    fn welcome() -> Inbound {
+        AdmiraltyToShip::Welcome {
             ship: ShipId(2),
             roster: ShipId::ALL.to_vec(),
             params: Params::default(),
             map: open_sea(12),
             weather_seed: 42,
-        })
+        }
     }
 
-    fn round_open(round: Round, token: u64) -> AdmiraltyToShip {
+    fn round_open(round: Round, token: u64) -> Inbound {
         AdmiraltyToShip::RoundOpen {
             round,
             deadline_ms: 500,
-            view: ShipView::default(),
+            view: afloat_view(Cell { q: 0, r: -12 }, 3),
             token: TurnToken::new(token),
         }
     }
 
-    fn handle(r: &mut Runner, msg: AdmiraltyToShip) -> Step {
+    fn handle(r: &mut Runner, msg: Inbound) -> Step {
         r.handle(msg, Instant::now())
     }
 
@@ -220,16 +224,22 @@ mod tests {
     }
 
     #[test]
-    fn records_rejections() {
+    fn records_rejections_from_round_result() {
         let mut r = Runner::default();
         handle(&mut r, welcome());
-        let msg = AdmiraltyToShip::Rejected {
+        let msg = AdmiraltyToShip::RoundResult {
             round: 3,
-            reason: Rejection::AgainstTheWind,
+            view: afloat_view(Cell { q: 0, r: -12 }, 3),
+            events: Vec::new(),
+            inbox: Vec::new(),
+            rejected: vec![Rejection::CellOccupied { by: ShipId(1) }],
         };
         assert!(matches!(handle(&mut r, msg), Step::Continue));
         let k = r.knowledge.as_ref().expect("Welcome ricevuto");
-        assert_eq!(k.last_rejection, Some((3, Rejection::AgainstTheWind)));
+        assert_eq!(
+            k.last_rejections,
+            Some((3, vec![Rejection::CellOccupied { by: ShipId(1) }]))
+        );
     }
 
     #[test]
@@ -237,7 +247,7 @@ mod tests {
         let mut r = Runner::default();
         let msg = AdmiraltyToShip::GameOver {
             round: 9,
-            reason: EndReason::Sunk,
+            reason: EndReason::Sunk(SunkReason::Shot(ShipId(4))),
             outcome: None,
         };
         assert!(matches!(handle(&mut r, msg), Step::Stop));

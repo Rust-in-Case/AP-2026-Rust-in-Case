@@ -1,53 +1,90 @@
-//! Translate the incoming messages to use them how we need in our ship
+//! Translation: messages -> `info_for_the_ship`
 //!
-//! for messages and views just change here
+//! All the things that comes from rivals are checked here,
+//! before going into Knowledge
 
-//! ALL that comes from a rival is controlled here (EVITARE panic a causa di parsing di roba strana e evitare OVERFLOW)
+use std::collections::{BTreeMap, BTreeSet};
 
 use contractors::clues::Clue;
 use contractors::geometry::{DefaultMap, Map};
-use contractors::shared::{Round, TurnToken};
-use protocol::{Delivered, Event, Rejection, ShipToAdmiralty, ShipView, Welcome};
+use contractors::shared::{Params, Round, Seed, ShipId, TurnToken};
+use protocol::{AdmiraltyToShip, Delivered, Event, Rejection, ShipStatus, ShipToAdmiralty, ShipView};
 
 use crate::memory::{Knowledge, UntrustedClue};
 use crate::strategy::Decision;
 
-// The initial knowledge that we get from Welcome
-pub(crate) fn knowledge_from_welcome(w: Welcome) -> Knowledge {
+// the ship messages from admirality
+pub type Inbound = AdmiraltyToShip<DefaultMap>;
+
+// Welcome fields to create the initial knowledge
+pub(crate) struct WelcomeInfo {
+    pub ship: ShipId,
+    pub roster: Vec<ShipId>,
+    pub params: Params,
+    pub map: DefaultMap,
+    pub weather_seed: Seed,
+}
+
+// builds the initial knoledge from welcome
+pub(crate) fn knowledge_from_welcome(w: WelcomeInfo) -> Knowledge {
     Knowledge {
         me: w.ship,
         roster: w.roster,
         params: w.params,
         map: w.map,
-        wind_seed: w.weather_seed,
-        last_known_round: 0,
+        weather_seed: w.weather_seed,
+        round: 0,
         position: None,
         hull: w.params.hull_strength,
-        last_rejection: None,
+        moored: false,
+        ally: None,
+        owned_clues: BTreeSet::new(),
+        last_rejections: None,
         untrusted_clues: Vec::new(),
-        impossible_clues_from: std::collections::BTreeMap::new(),
+        impossible_clues_from: BTreeMap::new(),
     }
 }
 
-// Store what the ship see in the a round
+// Stores what the ship sees in a rund
 pub(crate) fn observe_view(k: &mut Knowledge, round: Round, view: &ShipView) {
-    k.last_known_round = k.last_known_round.max(round);
-    if let Some(cell) = view.position {
-        k.position = Some(cell);
+    k.round = k.round.max(round);
+    match &view.ship_status {
+        ShipStatus::Afloat {
+            position,
+            hull,
+            moored,
+            ally,
+            owned_clues,
+        } => {
+            k.position = Some(*position);
+            k.hull = *hull;
+            k.moored = *moored;
+            k.ally = *ally;
+            k.owned_clues.clone_from(owned_clues);
+        }
+
+        ShipStatus::Sunk { .. } => k.hull = 0,
     }
-    k.hull = view.hull;
-    // TODO(memory): registrare view.visible_ships nelle schede dei rivali.
+    // TODO(memory): registrare `view.view` (navi in vista) nelle schede dei rivali.
 }
 
-// Store the events at round end
+// Stores the events when the round ends
 pub(crate) fn observe_events(_k: &mut Knowledge, _events: &[Event]) {
-    // TODO(memory): alleanze, dichiarazioni, colpi.
+    // TODO(memory): alleanze, dichiarazioni, colpi, quando il WG definisce `Event`.
 }
 
-// Store the letters that the ship has received (sender is trusted, content is not)
+// Stores rejections received in RoundResult
+pub(crate) fn observe_rejections(k: &mut Knowledge, round: Round, rejected: Vec<Rejection>) {
+    if !rejected.is_empty() {
+        k.last_rejections = Some((round, rejected));
+    }
+}
 
-// ! If a Cell is outside the map, it is discarted (Clue::holds panics i think)
-// We still save them as demostrated impossible clues
+// Stores the letters (sender is trusted, content is not (più problemi possibili))
+//
+// Cell out of the map are discarted (Clue::holds() could panic)
+// We still save them since they are demostrated lies
+
 pub(crate) fn observe_inbox(k: &mut Knowledge, inbox: &[Delivered]) {
     for letter in inbox {
         for &clue in &letter.clues {
@@ -62,30 +99,24 @@ pub(crate) fn observe_inbox(k: &mut Knowledge, inbox: &[Delivered]) {
                 k.record_impossible_clue(letter.from);
             }
         }
-        // TODO(diplomacy): interpretare `letter.text`. NON CREDO CHE SERVA
+        // TODO(diplomacy): interpretare `letter.text`. MEGLIO DI NO, PARSING POTREBBE CAUSRE PANIC
     }
 }
 
-// Is safe to evaluate a clue if all the cells are inside the map
-//
-// The cells have coordinates in `i32::MAX / 2`, this because of DefaultMap implementation
+// We evaluate a clue if and only if all the cells are in the map
+//  coordinates up to i32::MAX / 2 (DefaultMap implementation)
 
 pub(crate) fn is_safe_clue(map: &DefaultMap, clue: Clue) -> bool {
     match clue {
         Clue::Within { centre, .. } | Clue::Beyond { centre, .. } => map.contains(centre),
         Clue::Nearer { a, b } => map.contains(a) && map.contains(b),
-        // it is sure that is in the map
+        // Usa solo le coordinate della cella valutata, che è nostra e nella mappa.
         Clue::HalfPlane { .. } => true,
         _ => false,
     }
 }
 
-// Store the last rejection
-pub(crate) fn observe_rejection(k: &mut Knowledge, round: Round, reason: Rejection) {
-    k.last_rejection = Some((round, reason));
-}
-
-// from Decision to ShipToAdmirality
+// Mapper: Decision -> ShipToAdmirality
 pub(crate) fn submit(round: Round, token: TurnToken, decision: Decision) -> ShipToAdmiralty {
     ShipToAdmiralty::Submit {
         round,
@@ -99,7 +130,6 @@ pub(crate) fn submit(round: Round, token: TurnToken, decision: Decision) -> Ship
 pub(crate) mod tests {
     use contractors::clues::{Axis, Bound};
     use contractors::geometry::{Cell, Terrain};
-    use contractors::shared::{Params, ShipId};
 
     use super::*;
 
@@ -109,8 +139,22 @@ pub(crate) mod tests {
         DefaultMap::try_new(radius, cells).expect("mare aperto valido")
     }
 
+    /// Una vista minima: nave a galla al centro, nessuno in vista.
+    pub(crate) fn afloat_view(position: Cell, hull: u32) -> ShipView {
+        ShipView {
+            view: Vec::new(),
+            ship_status: ShipStatus::Afloat {
+                position,
+                hull,
+                moored: false,
+                ally: None,
+                owned_clues: BTreeSet::new(),
+            },
+        }
+    }
+
     fn knowledge() -> Knowledge {
-        knowledge_from_welcome(Welcome {
+        knowledge_from_welcome(WelcomeInfo {
             ship: ShipId(0),
             roster: ShipId::ALL.to_vec(),
             params: Params::default(),
@@ -126,6 +170,30 @@ pub(crate) mod tests {
             clues,
             text: String::new(),
         }
+    }
+
+    #[test]
+    fn view_updates_own_state() {
+        let mut k = knowledge();
+        let mut view = afloat_view(Cell { q: 2, r: -1 }, 2);
+        if let ShipStatus::Afloat { moored, ally, .. } = &mut view.ship_status {
+            *moored = true;
+            *ally = Some(ShipId(4));
+        }
+        observe_view(&mut k, 7, &view);
+        assert_eq!(k.round, 7);
+        assert_eq!(k.position, Some(Cell { q: 2, r: -1 }));
+        assert_eq!(k.hull, 2);
+        assert!(k.moored);
+        assert_eq!(k.ally, Some(ShipId(4)));
+    }
+
+    #[test]
+    fn empty_rejections_keep_the_previous_ones() {
+        let mut k = knowledge();
+        observe_rejections(&mut k, 3, vec![Rejection::AgainstTheWind]);
+        observe_rejections(&mut k, 4, Vec::new());
+        assert_eq!(k.last_rejections, Some((3, vec![Rejection::AgainstTheWind])));
     }
 
     #[test]

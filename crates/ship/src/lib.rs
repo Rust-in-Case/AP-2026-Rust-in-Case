@@ -1,15 +1,14 @@
-#[must_use]
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+//! Ship
+//!
+//! #![`allow(dead_code)`] se warning per codice non usato
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+mod adapter;
+mod diplomacy;
+mod inference;
+mod memory;
+mod navigation;
+mod runner;
+mod safety;
+mod strategy;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+pub use runner::run;

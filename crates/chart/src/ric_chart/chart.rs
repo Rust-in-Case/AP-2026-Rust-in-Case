@@ -1,4 +1,5 @@
 use super::{RicChart, ShipInfo};
+use crate::ric_chart::island_info::IslandInfo;
 use crate::{MapUpdatableCells, RicMap, RicMapErr};
 use contractors::clues::{Axis, Bound, Clue};
 use contractors::conformance::chart::{GenErrItem, GenError, ShipStanding};
@@ -16,11 +17,11 @@ impl RicChart {
     /// # Errors
     ///
     /// Returns [`GenError::CantPlace { item: GenErrorItem::Cliff }`] if cannot place any cliff after n-`retries`
-    pub(crate) fn island_place<R: Rng + ?Sized, M: Map + MapUpdatableCells>(
+    pub(super) fn island_place<R: Rng + ?Sized, M: Map + MapUpdatableCells>(
         rng: &mut R,
         map: &mut M,
         islands: u8,
-    ) -> Result<Vec<IslandId>, GenError> {
+    ) -> Result<BTreeMap<IslandId, Vec<Cell>>, GenError> {
         let corners = map.corners();
         let mut excluded = BTreeSet::new();
 
@@ -29,7 +30,7 @@ impl RicChart {
             excluded.extend(c.ring(1));
         }
 
-        let mut island_ids = vec![];
+        let mut island_ids = BTreeMap::new();
 
         for _ in 0..islands {
             let candidates: Vec<Cell> = map.clear_cells().filter(|c| !excluded.contains(c)).collect();
@@ -82,25 +83,29 @@ impl RicChart {
                 });
             }
 
-            for island in island_selected {
-                let island_id = IslandId(rng.random());
+            let mut island_id = IslandId(rng.random());
 
-                if let Err(error) = map.update_cell(island, Terrain::Island(island_id)) {
+            while island_ids.contains_key(&island_id) {
+                island_id = IslandId(rng.random());
+            }
+
+            for island in &island_selected {
+                if let Err(error) = map.update_cell(*island, Terrain::Island(island_id)) {
                     println!("{error:?}");
                     return Err(GenError::CantPlace {
                         item: GenErrItem::Island,
                     });
                 }
-
-                island_ids.push(island_id);
             }
+
+            island_ids.insert(island_id, island_selected);
         }
 
         Ok(island_ids)
     }
 
     /// Check for possible [`Island`] footprint candidate
-    pub(crate) fn island_filter(candidate: Cell, map: &impl Map, excluded: &[Cell]) -> bool {
+    pub(super) fn island_filter(candidate: Cell, map: &impl Map, excluded: &[Cell]) -> bool {
         candidate
             .ring(1)
             .filter(|c| map.contains(*c) && !excluded.contains(c))
@@ -112,7 +117,7 @@ impl RicChart {
     /// # Errors
     ///
     /// Returns [`GenError::CantPlace { item: GenErrorItem::Cliff }`] if cannot place any cliff after n-`retries`
-    pub(crate) fn cliff_place<'a, R: Rng, M: Map + MapUpdatableCells>(
+    pub(super) fn cliff_place<'a, R: Rng, M: Map + MapUpdatableCells>(
         rng: &mut R,
         map: &'a mut M,
         cliffs: u16,
@@ -161,7 +166,7 @@ impl RicChart {
     /// # Errors
     ///
     /// Returns [`GenError::CantPlace { item: GenErrorItem::Rock }`] if cannot place any rock after n-`retries`
-    pub(crate) fn rock_place<'a, R: Rng, M: Map + MapUpdatableCells>(
+    pub(super) fn rock_place<'a, R: Rng, M: Map + MapUpdatableCells>(
         rng: &mut R,
         map: &'a mut M,
         rocks: u16,
@@ -198,7 +203,7 @@ impl RicChart {
     }
 
     /// Checks wether water is connected
-    pub(crate) fn water_connected<M: Map>(map: &M) -> bool {
+    pub(super) fn water_connected<M: Map>(map: &M) -> bool {
         let total = map.water_cells().count();
         if total == 0 {
             return true;
@@ -230,7 +235,7 @@ impl RicChart {
     /// # Errors
     ///
     /// Returns [`GenError::CantPlace { item: GenErrorItem::Treasure }`] if a cell cannot be found
-    pub(crate) fn treasure_place<R: Rng, M: Map>(rng: &mut R, map: &M) -> Result<Cell, GenError> {
+    pub(super) fn treasure_place<R: Rng, M: Map>(rng: &mut R, map: &M) -> Result<Cell, GenError> {
         let candidates = Self::treasure_candidates(map);
         let treasure_cell = candidates.choose(rng);
 
@@ -244,7 +249,7 @@ impl RicChart {
     }
 
     /// Filters and return a vector containing the possible candidates for a treasure
-    pub(crate) fn treasure_candidates<M: Map>(map: &M) -> Vec<Cell> {
+    pub(super) fn treasure_candidates<M: Map>(map: &M) -> Vec<Cell> {
         let corners = map.corners();
         let mut excluded = BTreeSet::new();
 
@@ -273,7 +278,7 @@ impl RicChart {
     /// # Errors
     ///
     /// [`GenError::Unsolvable`] if an [`Island`] cannot have a [`Clues`]
-    pub(crate) fn clues_generate<R: Rng, M: Map>(
+    pub(super) fn clues_generate<R: Rng, M: Map>(
         rng: &mut R,
         treasure: Cell,
         islands: u8,
@@ -417,7 +422,7 @@ impl RicChart {
     /// # Errors
     ///
     /// [`GenError::Unsolvable`] if the game is unsolvable
-    pub(crate) fn solvable<M: Map>(map: &M, clues: &[Clue], treasure: Cell) -> Result<(), GenError> {
+    pub(super) fn solvable<M: Map>(map: &M, clues: &[Clue], treasure: Cell) -> Result<(), GenError> {
         if clues.is_empty() {
             return Err(GenError::Unsolvable);
         }
@@ -434,27 +439,30 @@ impl RicChart {
 
     /// Assigns a [`Clue`] to an [`Island`]
     #[must_use]
-    fn clues_assign<R: Rng>(
-        island_ids: &[IslandId],
+    pub(super) fn clues_assign<R: Rng>(
+        island_ids: BTreeMap<IslandId, Vec<Cell>>,
         clues: &[Clue],
         rng: &mut R,
         params: &Params,
-    ) -> Vec<Box<dyn Island>> {
-        let islands: Vec<Box<dyn Island>> = island_ids
+    ) -> BTreeMap<IslandId, IslandInfo> {
+        /* let islands: BTreeMap<IslandId, IslandInfo> = */
+        island_ids
             .iter()
             .zip(clues)
-            .map(|(&id, &clue)| {
+            .map(|((id, footprint), &clue)| {
                 let seed: Seed = rng.random();
-                Self::island_create(id, clue, seed, *params)
-            })
-            .collect();
+                let island = Self::island_create(*id, clue, seed, *params);
 
-        islands
+                (*id, IslandInfo::new(footprint, clue, island))
+            })
+            .collect()
+
+        /* islands */
     }
 
     /// Empty [`RicMap`], used to recover invalid `map_generate`
     #[must_use]
-    pub(crate) fn empty_map() -> RicMap {
+    pub(super) fn empty_map() -> RicMap {
         RicMap::empty()
     }
 
@@ -463,7 +471,7 @@ impl RicChart {
     /// # Errors
     ///
     /// see [`RicMap::init`]
-    pub(crate) fn map_generate(radius: u32) -> Result<RicMap, RicMapErr> {
+    pub(super) fn map_generate(radius: u32) -> Result<RicMap, RicMapErr> {
         let cells: BTreeMap<Cell, Terrain> = Self::cells_generate(radius)?;
         let map = RicMap::init(radius, cells)?;
 
@@ -503,12 +511,12 @@ impl RicChart {
     }
 
     /// Ranking of the sips
-    pub(crate) fn rank(&self) -> [ShipStanding; 6] {
+    pub(super) fn rank(&self) -> [ShipStanding; 6] {
         todo!()
     }
 
     /// Places the ships in the corners
-    pub(crate) fn ships_place<M: Map>(map: &M, hull: u32) -> BTreeMap<ShipId, ShipInfo> {
+    pub(super) fn ships_place<M: Map>(map: &M, hull: u32) -> BTreeMap<ShipId, ShipInfo> {
         let mut ships = BTreeMap::new();
         let mut i = 0;
 

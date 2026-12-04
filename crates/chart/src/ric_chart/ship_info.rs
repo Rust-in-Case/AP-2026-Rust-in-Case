@@ -5,7 +5,7 @@ use contractors::shared::Round;
 #[derive(Clone, Copy, Debug)]
 pub struct ShipInfo {
     hull: u32,
-    position: Cell,
+    pub(super) position: Cell,
     clues: u16,
     full_clues: u8,
     sunken: Option<Round>,

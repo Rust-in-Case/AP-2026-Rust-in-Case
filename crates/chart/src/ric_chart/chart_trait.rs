@@ -1,10 +1,9 @@
 ///! Trait implementation
-use super::{RicValidate, ShipInfo};
+use super::{IslandInfo, RicValidate, ShipInfo};
 use crate::RicMap;
 use contractors::clues::Clue;
 use contractors::conformance::chart::{Action, Chart, GenError, Outcome, Rejection, Report, ShipView, SpectatorView};
 use contractors::geometry::{Cell, Map};
-use contractors::islandtrait::island::{Island, IslandInit};
 use contractors::shared::{IslandId, Params, Round, Seed, ShipId};
 use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
@@ -56,27 +55,23 @@ pub enum Action {
     Hold,
 } */
 
-/// A reference [`Chart::ValidatedAction`]
-#[derive(Debug)]
-pub enum RicValidatedAction {
-    Ok,
-}
-
-/// A reference [`Chart`]
+/// Rust in Case [`Chart`]
 pub struct RicChart {
     map: RicMap,
     round: Round,
-    // pub(crate) _islands: Vec<Box<dyn Island>>,
+    clues: Vec<Clue>,
+    pub(super) islands: BTreeMap<IslandId, IslandInfo>,
     params: Params,
-    pub(crate) treasure: Cell,
+    pub(super) treasure: Cell,
     w_seed: Seed,
-    pub(crate) ships: BTreeMap<ShipId, ShipInfo>,
-    pub(crate) alliances: Vec<(ShipId, ShipId)>,
-    pub(crate) winner: Option<ShipId>,
+    pub(super) ships: BTreeMap<ShipId, ShipInfo>,
+    pub(super) alliances: Vec<(ShipId, ShipId)>,
+    pub(super) proposals: Vec<(ShipId, ShipId)>,
+    pub(super) winner: Option<ShipId>,
 }
 
 impl Chart for RicChart {
-    type ValidatedAction = RicValidatedAction;
+    type ValidatedAction = ();
 
     /// Generate the archipelago, returns a [`GenError`] if some step fails
     ///
@@ -107,7 +102,7 @@ impl Chart for RicChart {
         dbg!("Generated a map");
 
         // 3. Place `island_count` connected island footprints.
-        let island_ids = Self::island_place(&mut rng, &mut map, params.island_count)?;
+        let island_fp = Self::island_place(&mut rng, &mut map, params.island_count)?;
         dbg!("Placed islands");
 
         let retries = 3;
@@ -134,7 +129,7 @@ impl Chart for RicChart {
         let clues: Vec<Clue> = Self::clues_generate(&mut rng, treasure, params.island_count, &map, map.corners())?;
         dbg!("Clues generated");
 
-        // let islands = Self::clues_assign(&island_ids, &clues, &mut rng, params);
+        let islands = Self::clues_assign(island_fp, &clues, &mut rng, params);
         dbg!("Clues assigned");
 
         // 9. Solvability Check: Verify full clue intersection equals exactly 1 cell. Advance seed and retry if failed
@@ -146,12 +141,14 @@ impl Chart for RicChart {
         Ok(Self {
             map,
             round: 0,
+            clues,
             params: *params,
-            // _islands: islands,
+            islands,
             treasure,
             w_seed: rng.next_u64(),
             ships,
             alliances: vec![],
+            proposals: vec![],
             winner: None,
         })
     }
@@ -169,13 +166,13 @@ impl Chart for RicChart {
         match action {
             Action::Move { to } => self.validate_move(ship, *to),
             Action::Moor { island } => self.validate_moor(ship, *island),
-            Action::AskClue => Ok(Self::ValidatedAction::Ok),
-            Action::Bombard { target } => Ok(Self::ValidatedAction::Ok),
-            Action::ProposeAlliance { to } => self.validate_propose(ship, *to),
-            Action::AcceptAlliance { proposer } => Ok(Self::ValidatedAction::Ok),
-            Action::BreakAlliance => Ok(Self::ValidatedAction::Ok),
+            Action::AskClue => self.validate_askclue(ship),
+            Action::Bombard { target } => self.validate_bombard(ship, *target),
+            Action::ProposeAlliance { to } => self.validate_proposal(ship, *to),
+            Action::AcceptAlliance { proposer } => self.validate_alliance(*proposer, ship),
+            Action::BreakAlliance => self.validate_break(ship),
             Action::Declare => self.validate_declare(ship),
-            Action::Hold => Ok(Self::ValidatedAction::Ok),
+            Action::Hold => Ok(()),
             _ => Err(Rejection::OutsideArchipelago),
         }
 

@@ -1,0 +1,61 @@
+use contractors::geometry::{Cell, Direction};
+use contractors::shared::Round;
+
+/// Ship information, used in the
+#[derive(Clone, Copy, Debug)]
+pub struct ShipInfo {
+    hull: u32,
+    position: Cell,
+    clues: u16,
+    full_clues: u8,
+    sunken: Option<Round>,
+}
+
+impl ShipInfo {
+    /// Creates a new [`ShipInfo`]
+    pub fn new(hull: u32, position: Cell) -> Self {
+        Self {
+            hull,
+            position,
+            clues: 0,
+            full_clues: 0,
+            sunken: None,
+        }
+    }
+
+    /// Check if a ship is still alive (from [`ShipInfo`])
+    pub fn ship_alive(&self) -> bool {
+        self.hull > 0
+    }
+
+    /// Calculates the direction between the ship position and another [`Cell`]
+    ///
+    /// Returns a `Some(Direction)` or `None` if the cell is the same
+    pub fn direction(&self, other: Cell) -> Option<Direction> {
+        let dq = f64::from(other.q - self.position.q);
+        let dr = f64::from(other.r - self.position.r);
+
+        if dq == 0.0 && dr == 0.0 {
+            return None;
+        }
+
+        // Pointy-top hex basis in screen space (+x right, +y down):
+        // East (1, 0)      -> (sqrt(3),  0)     -> 0 deg
+        // SouthEast (0, 1) -> (sqrt(3)/2, 1.5)  -> 60 deg
+        let x = 3.0_f64.sqrt() * (dq + dr * 0.5);
+        let y = 1.5 * dr;
+
+        let angle_deg = y.atan2(x).to_degrees().rem_euclid(360.0);
+        let sector = ((angle_deg + 30.0) / 60.0).floor() as usize % 6;
+
+        Some(match sector {
+            0 => Direction::East,
+            1 => Direction::SouthEast,
+            2 => Direction::SouthWest,
+            3 => Direction::West,
+            4 => Direction::NorthWest,
+            5 => Direction::NorthEast,
+            _ => Direction::East,
+        })
+    }
+}

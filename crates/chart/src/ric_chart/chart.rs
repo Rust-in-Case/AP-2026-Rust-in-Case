@@ -1,250 +1,14 @@
-use crate::validate_propose;
-
-use super::{MapUpdatableCells, RicMap, RicMapErr, validate_declare, validate_moor, validate_move};
+use super::{RicChart, ShipInfo};
+use crate::{MapUpdatableCells, RicMap, RicMapErr};
 use contractors::clues::{Axis, Bound, Clue};
-use contractors::conformance::chart::{Chart, GenErrItem, GenError, Outcome, Rejection, Report, ShipStanding};
-use contractors::geometry::{Cell, Direction, Map, Terrain};
-use contractors::islandtrait::island::{Island, IslandInit};
-use contractors::shared::{IslandId, Params, Round, Seed, ShipId};
+use contractors::conformance::chart::{GenErrItem, GenError, ShipStanding};
+use contractors::geometry::{Cell, Map, Terrain};
+use contractors::islandtrait::island::Island;
+use contractors::shared::{IslandId, Params, Seed, ShipId};
 use rand::seq::IndexedRandom;
-use rand::{Rng, RngExt, SeedableRng};
-use rand_chacha::ChaCha8Rng;
+use rand::{Rng, RngExt};
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
-use std::collections::{BTreeSet, VecDeque};
-use std::fmt::Debug;
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct ShipInfo {
-    pub(crate) hull: u32,
-    pub(crate) position: Cell,
-    pub(crate) clues: u16,
-    pub(crate) full_clues: u8,
-    pub(crate) sunken: Option<Round>,
-}
-
-#[non_exhaustive]
-#[derive(Copy, Clone, PartialEq, Eq, Debug)]
-pub enum Action {
-    /// Moves the Ship to a neighboring cell.
-    Move {
-        /// Destination cell.
-        to: Cell,
-    },
-
-    /// Attempts to moor the Ship at an Island.
-    Moor {
-        /// Identifier of the Island where the Ship intends to moor.
-        island: IslandId,
-    },
-
-    /// Requests a Clue from the Island where the Ship is moored.
-    AskClue,
-
-    /// Attempts to bombard another Ship.
-    Bombard {
-        /// Identifier of the Ship being targeted.
-        target: ShipId,
-    },
-
-    /// Proposes an alliance to another Ship.
-    ProposeAlliance {
-        /// Identifier of the Ship receiving the proposal.
-        to: ShipId,
-    },
-
-    /// Accepts an existing alliance proposal.
-    AcceptAlliance {
-        /// Identifier of the Ship that proposed the alliance.
-        proposer: ShipId,
-    },
-
-    /// Breaks the Ship's current alliance.
-    BreakAlliance,
-
-    /// Declares that the Treasure is located at the Ship's current cell.
-    Declare,
-
-    /// Performs no action during the round.
-    Hold,
-}
-
-/// A reference [`Chart`]
-pub struct RicChart {
-    pub(crate) map: RicMap,
-    round: Round,
-    // _islands: Vec<Box<dyn Island>>,
-    params: Params,
-    pub(crate) treasure: Cell,
-    pub(crate) w_seed: Seed,
-    pub(crate) ships: BTreeMap<ShipId, ShipInfo>,
-    pub(crate) alliances: Vec<(ShipId, ShipId)>,
-    winner: Option<ShipId>,
-}
-
-/// A reference [`Chart::ValidatedAction`]
-#[derive(Debug)]
-pub enum RicValidatedAction {
-    Ok,
-}
-
-impl Chart for RicChart {
-    type ValidatedAction = RicValidatedAction;
-
-    /// Generate the archipelago, returns a [`GenError`] if some step fails
-    ///
-    /// # Panics
-    ///
-    /// # Errors
-    ///
-    /// See [`GenError`] definitions
-    fn generate(seed: Seed, params: &Params) -> Result<Self, GenError> {
-        // 1. Seed reproducible random generator from the generation stream (not wall clock).
-        let mut rng: ChaCha8Rng = ChaCha8Rng::seed_from_u64(seed);
-
-        let radius = params.archipelago_radius;
-
-        // 2. Create sea hex grid of `archipelago_radius` . Reject if radius ≤ `vision_range`.
-        if radius <= params.vision_range {
-            return Err(GenError::VisionRangeTooHigh);
-        }
-        dbg!("Passed 2");
-
-        let mut map = match Self::map_generate(radius) {
-            Ok(val) => val,
-            Err(error) => {
-                println!("{error:?}");
-                Self::empty_map()
-            }
-        };
-        dbg!("Generated a map");
-
-        // 3. Place `island_count` connected island footprints.
-        let island_ids = Self::island_place(&mut rng, &mut map, params.island_count)?;
-        dbg!("Placed islands");
-
-        let retries = 3;
-
-        // 4. Place `cliff_count` cliffs (must not touch islands or sea corners/adjacent cells)
-        Self::cliff_place(&mut rng, &mut map, params.cliff_count, retries)?;
-        dbg!("Placed cliffs");
-
-        // 5. Place `rock_count` rocks on clear water (never on corners or adjacent cells).
-        Self::rock_place(&mut rng, &mut map, params.rock_count, retries)?;
-        dbg!("Placed rocks");
-
-        // 6. Connectivity Check: Verify clear water is fully connected without crossing rocks
-        if !Self::water_connected(&map) {
-            return Err(GenError::WaterNotConnected);
-        }
-        dbg!("Water is connected");
-
-        // 7. Treasure Placement: Select clear water cell not adjacent to land/corners. Retry if impossible.
-        let treasure = Self::treasure_place(&mut rng, &map)?;
-        dbg!("Treasure placed");
-
-        // 8. Assign one CLUE to each Island (Section 4).
-        let clues: Vec<Clue> = Self::clues_generate(&mut rng, treasure, params.island_count, &map, map.corners())?;
-        dbg!("Clues generated");
-
-        // let islands = Self::clues_assign(&island_ids, &clues, &mut rng, params);
-        dbg!("Clues assigned");
-
-        // 9. Solvability Check: Verify full clue intersection equals exactly 1 cell. Advance seed and retry if failed
-        Self::solvable(&map, &clues, treasure)?;
-        dbg!("Solvable!");
-
-        Ok(Self {
-            map,
-            round: 0,
-            params: *params,
-            // _islands: islands,
-            _treasure: treasure,
-            w_seed: rng.next_u64(),
-        })
-    }
-
-    /// Decide whether an action is legal. The only way to obtain a `ValidatedAction`.
-    ///
-    /// # Errors
-    ///
-    /// See [`Rejection`] definitions
-    fn validate(&self, ship: ShipId, action: &Action) -> Result<Self::ValidatedAction, Rejection> {
-        if !self.ships.contains_key(&ship) {
-            return Err(Rejection::NoSuchShip);
-        }
-
-        match action {
-            Action::Move { to } => validate_move::<Self>(&self, ship, *to),
-            Action::Moor { island } => validate_moor::<Self>(&self, ship, *island),
-            Action::AskClue => Ok(Self::ValidatedAction::Ok),
-            Action::Bombard { target } => Ok(Self::ValidatedAction::Ok),
-            Action::ProposeAlliance { to } => validate_propose::<Self>(&self, ship, *to),
-            Action::AcceptAlliance { proposer } => Ok(Self::ValidatedAction::Ok),
-            Action::BreakAlliance => Ok(Self::ValidatedAction::Ok),
-            Action::Declare => validate_declare::<Self>(&self, ship),
-            Action::Hold => Ok(Self::ValidatedAction::Ok),
-            _ => Err(Rejection::OutsideArchipelago),
-        }
-
-        // Ok(Self::ValidatedAction::Ok)
-    }
-
-    /// Apply an already validated action. Cannot fail.
-    fn apply(&mut self, action: Self::ValidatedAction) -> Vec<Report> {
-        todo!()
-    }
-
-    /// End of round: the round number advances and the Islands take their turn.
-    fn advance_round(&mut self) -> Vec<Report> {
-        self.round += 1;
-        todo!()
-    }
-
-    /// What a Ship is permitted to see.
-    fn view_for(&self, ship: ShipId) -> Option<ShipView> {
-        todo!()
-    }
-
-    /// What a spectator sees: everything.
-    fn spectator_view(&self) -> SpectatorView {
-        todo!()
-    }
-
-    /// Outcome of the game
-    fn outcome(&self) -> Option<Outcome> {
-        if let Some(winner) = self.winner {
-            Some(Outcome::Declared {
-                winner,
-                treasure: self.treasure,
-            })
-        } else if self.round == self.params.round_cap {
-            Some(Outcome::RoundCap { ranking: self.rank() })
-        } else {
-            Some(Outcome::AllSunk { ranking: self.rank() })
-        }
-    }
-
-    /// Parameters passed at [`Chart::generate()`]
-    fn params(&self) -> Params {
-        self.params
-    }
-
-    /// The [`Chart`] [`Map`]
-    fn map(&self) -> &impl Map {
-        &self.map
-    }
-
-    /// The weather [`Seed`]
-    fn weather_seed(&self) -> Seed {
-        self.w_seed
-    }
-
-    /// The current [`Round`]
-    fn round(&self) -> Round {
-        self.round
-    }
-}
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 impl RicChart {
     /// Place `param.cliff_count` [`Terrain::Cliff`]
@@ -252,7 +16,7 @@ impl RicChart {
     /// # Errors
     ///
     /// Returns [`GenError::CantPlace { item: GenErrorItem::Cliff }`] if cannot place any cliff after n-`retries`
-    fn island_place<R: Rng + ?Sized, M: Map + MapUpdatableCells>(
+    pub(crate) fn island_place<R: Rng + ?Sized, M: Map + MapUpdatableCells>(
         rng: &mut R,
         map: &mut M,
         islands: u8,
@@ -336,7 +100,7 @@ impl RicChart {
     }
 
     /// Check for possible [`Island`] footprint candidate
-    fn island_filter(candidate: Cell, map: &impl Map, excluded: &[Cell]) -> bool {
+    pub(crate) fn island_filter(candidate: Cell, map: &impl Map, excluded: &[Cell]) -> bool {
         candidate
             .ring(1)
             .filter(|c| map.contains(*c) && !excluded.contains(c))
@@ -348,7 +112,7 @@ impl RicChart {
     /// # Errors
     ///
     /// Returns [`GenError::CantPlace { item: GenErrorItem::Cliff }`] if cannot place any cliff after n-`retries`
-    fn cliff_place<'a, R: Rng, M: Map + MapUpdatableCells>(
+    pub(crate) fn cliff_place<'a, R: Rng, M: Map + MapUpdatableCells>(
         rng: &mut R,
         map: &'a mut M,
         cliffs: u16,
@@ -397,7 +161,7 @@ impl RicChart {
     /// # Errors
     ///
     /// Returns [`GenError::CantPlace { item: GenErrorItem::Rock }`] if cannot place any rock after n-`retries`
-    fn rock_place<'a, R: Rng, M: Map + MapUpdatableCells>(
+    pub(crate) fn rock_place<'a, R: Rng, M: Map + MapUpdatableCells>(
         rng: &mut R,
         map: &'a mut M,
         rocks: u16,
@@ -434,7 +198,7 @@ impl RicChart {
     }
 
     /// Checks wether water is connected
-    fn water_connected<M: Map>(map: &M) -> bool {
+    pub(crate) fn water_connected<M: Map>(map: &M) -> bool {
         let total = map.water_cells().count();
         if total == 0 {
             return true;
@@ -466,7 +230,7 @@ impl RicChart {
     /// # Errors
     ///
     /// Returns [`GenError::CantPlace { item: GenErrorItem::Treasure }`] if a cell cannot be found
-    fn treasure_place<R: Rng, M: Map>(rng: &mut R, map: &M) -> Result<Cell, GenError> {
+    pub(crate) fn treasure_place<R: Rng, M: Map>(rng: &mut R, map: &M) -> Result<Cell, GenError> {
         let candidates = Self::treasure_candidates(map);
         let treasure_cell = candidates.choose(rng);
 
@@ -480,7 +244,7 @@ impl RicChart {
     }
 
     /// Filters and return a vector containing the possible candidates for a treasure
-    fn treasure_candidates<M: Map>(map: &M) -> Vec<Cell> {
+    pub(crate) fn treasure_candidates<M: Map>(map: &M) -> Vec<Cell> {
         let corners = map.corners();
         let mut excluded = BTreeSet::new();
 
@@ -509,7 +273,7 @@ impl RicChart {
     /// # Errors
     ///
     /// [`GenError::Unsolvable`] if an [`Island`] cannot have a [`Clues`]
-    fn clues_generate<R: Rng, M: Map>(
+    pub(crate) fn clues_generate<R: Rng, M: Map>(
         rng: &mut R,
         treasure: Cell,
         islands: u8,
@@ -653,7 +417,7 @@ impl RicChart {
     /// # Errors
     ///
     /// [`GenError::Unsolvable`] if the game is unsolvable
-    fn solvable<M: Map>(map: &M, clues: &[Clue], treasure: Cell) -> Result<(), GenError> {
+    pub(crate) fn solvable<M: Map>(map: &M, clues: &[Clue], treasure: Cell) -> Result<(), GenError> {
         if clues.is_empty() {
             return Err(GenError::Unsolvable);
         }
@@ -690,7 +454,7 @@ impl RicChart {
 
     /// Empty [`RicMap`], used to recover invalid `map_generate`
     #[must_use]
-    fn empty_map() -> RicMap {
+    pub(crate) fn empty_map() -> RicMap {
         RicMap::empty()
     }
 
@@ -699,7 +463,7 @@ impl RicChart {
     /// # Errors
     ///
     /// see [`RicMap::init`]
-    fn map_generate(radius: u32) -> Result<RicMap, RicMapErr> {
+    pub(crate) fn map_generate(radius: u32) -> Result<RicMap, RicMapErr> {
         let cells: BTreeMap<Cell, Terrain> = Self::cells_generate(radius)?;
         let map = RicMap::init(radius, cells)?;
 
@@ -739,7 +503,20 @@ impl RicChart {
     }
 
     /// Ranking of the sips
-    fn rank(&self) -> [ShipStanding; 6] {
+    pub(crate) fn rank(&self) -> [ShipStanding; 6] {
         todo!()
+    }
+
+    /// Places the ships in the corners
+    pub(crate) fn ships_place<M: Map>(map: &M, hull: u32) -> BTreeMap<ShipId, ShipInfo> {
+        let mut ships = BTreeMap::new();
+        let mut i = 0;
+
+        for corner in map.corners() {
+            ships.insert(ShipId(i), ShipInfo::new(hull, corner));
+            i += 1;
+        }
+
+        ships
     }
 }

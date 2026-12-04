@@ -2,12 +2,9 @@
 #![deny(unsafe_code)]
 #![deny(clippy::pedantic)]
 
-mod chart_ric;
-mod map;
+mod ric_chart;
+mod ric_map;
 mod tests;
-mod validate;
 
-pub use chart_ric::*;
-pub use map::*;
-
-pub(crate) use validate::*;
+pub use ric_chart::RicChart;
+use ric_map::{MapUpdatableCells, RicMap, RicMapErr};

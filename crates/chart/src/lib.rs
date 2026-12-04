@@ -5,6 +5,9 @@
 mod chart_ric;
 mod map;
 mod tests;
+mod validate;
 
 pub use chart_ric::*;
 pub use map::*;
+
+pub(crate) use validate::*;

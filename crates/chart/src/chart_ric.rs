@@ -1,9 +1,9 @@
-use super::{MapUpdatableCells, RicMap, RicMapErr};
+use crate::validate_propose;
+
+use super::{MapUpdatableCells, RicMap, RicMapErr, validate_declare, validate_moor, validate_move};
 use contractors::clues::{Axis, Bound, Clue};
-use contractors::conformance::chart::{
-    Action, Chart, GenErrItem, GenError, Outcome, Rejection, Report, ShipView, SpectatorView,
-};
-use contractors::geometry::{Cell, Map, Terrain};
+use contractors::conformance::chart::{Chart, GenErrItem, GenError, Outcome, Rejection, Report, ShipStanding};
+use contractors::geometry::{Cell, Direction, Map, Terrain};
 use contractors::islandtrait::island::{Island, IslandInit};
 use contractors::shared::{IslandId, Params, Round, Seed, ShipId};
 use rand::seq::IndexedRandom;
@@ -14,19 +14,79 @@ use std::collections::BTreeMap;
 use std::collections::{BTreeSet, VecDeque};
 use std::fmt::Debug;
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ShipInfo {
+    pub(crate) hull: u32,
+    pub(crate) position: Cell,
+    pub(crate) clues: u16,
+    pub(crate) full_clues: u8,
+    pub(crate) sunken: Option<Round>,
+}
+
+#[non_exhaustive]
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum Action {
+    /// Moves the Ship to a neighboring cell.
+    Move {
+        /// Destination cell.
+        to: Cell,
+    },
+
+    /// Attempts to moor the Ship at an Island.
+    Moor {
+        /// Identifier of the Island where the Ship intends to moor.
+        island: IslandId,
+    },
+
+    /// Requests a Clue from the Island where the Ship is moored.
+    AskClue,
+
+    /// Attempts to bombard another Ship.
+    Bombard {
+        /// Identifier of the Ship being targeted.
+        target: ShipId,
+    },
+
+    /// Proposes an alliance to another Ship.
+    ProposeAlliance {
+        /// Identifier of the Ship receiving the proposal.
+        to: ShipId,
+    },
+
+    /// Accepts an existing alliance proposal.
+    AcceptAlliance {
+        /// Identifier of the Ship that proposed the alliance.
+        proposer: ShipId,
+    },
+
+    /// Breaks the Ship's current alliance.
+    BreakAlliance,
+
+    /// Declares that the Treasure is located at the Ship's current cell.
+    Declare,
+
+    /// Performs no action during the round.
+    Hold,
+}
+
 /// A reference [`Chart`]
 pub struct RicChart {
-    map: RicMap,
+    pub(crate) map: RicMap,
     round: Round,
     // _islands: Vec<Box<dyn Island>>,
     params: Params,
-    _treasure: Cell,
-    w_seed: Seed,
+    pub(crate) treasure: Cell,
+    pub(crate) w_seed: Seed,
+    pub(crate) ships: BTreeMap<ShipId, ShipInfo>,
+    pub(crate) alliances: Vec<(ShipId, ShipId)>,
+    winner: Option<ShipId>,
 }
 
 /// A reference [`Chart::ValidatedAction`]
 #[derive(Debug)]
-pub enum RicValidatedAction {}
+pub enum RicValidatedAction {
+    Ok,
+}
 
 impl Chart for RicChart {
     type ValidatedAction = RicValidatedAction;
@@ -110,7 +170,24 @@ impl Chart for RicChart {
     ///
     /// See [`Rejection`] definitions
     fn validate(&self, ship: ShipId, action: &Action) -> Result<Self::ValidatedAction, Rejection> {
-        todo!()
+        if !self.ships.contains_key(&ship) {
+            return Err(Rejection::NoSuchShip);
+        }
+
+        match action {
+            Action::Move { to } => validate_move::<Self>(&self, ship, *to),
+            Action::Moor { island } => validate_moor::<Self>(&self, ship, *island),
+            Action::AskClue => Ok(Self::ValidatedAction::Ok),
+            Action::Bombard { target } => Ok(Self::ValidatedAction::Ok),
+            Action::ProposeAlliance { to } => validate_propose::<Self>(&self, ship, *to),
+            Action::AcceptAlliance { proposer } => Ok(Self::ValidatedAction::Ok),
+            Action::BreakAlliance => Ok(Self::ValidatedAction::Ok),
+            Action::Declare => validate_declare::<Self>(&self, ship),
+            Action::Hold => Ok(Self::ValidatedAction::Ok),
+            _ => Err(Rejection::OutsideArchipelago),
+        }
+
+        // Ok(Self::ValidatedAction::Ok)
     }
 
     /// Apply an already validated action. Cannot fail.
@@ -136,7 +213,16 @@ impl Chart for RicChart {
 
     /// Outcome of the game
     fn outcome(&self) -> Option<Outcome> {
-        todo!()
+        if let Some(winner) = self.winner {
+            Some(Outcome::Declared {
+                winner,
+                treasure: self.treasure,
+            })
+        } else if self.round == self.params.round_cap {
+            Some(Outcome::RoundCap { ranking: self.rank() })
+        } else {
+            Some(Outcome::AllSunk { ranking: self.rank() })
+        }
     }
 
     /// Parameters passed at [`Chart::generate()`]
@@ -649,6 +735,11 @@ impl RicChart {
 
     /// Creates an [`Island`]
     fn island_create(island_id: IslandId, clue: Clue, seed: Seed, params: Params) -> Box<dyn Island> {
+        todo!()
+    }
+
+    /// Ranking of the sips
+    fn rank(&self) -> [ShipStanding; 6] {
         todo!()
     }
 }

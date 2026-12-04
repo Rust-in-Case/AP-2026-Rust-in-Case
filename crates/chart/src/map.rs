@@ -51,8 +51,8 @@ impl Map for RicMap {
 
     fn clear_cells(&self) -> impl Iterator<Item = Cell> + '_ {
         Cell { q: 0, r: 0 }.disc(self.radius()).filter(|cell| {
-            if let Some(terr) = self.cells.get(cell) {
-                *terr == Terrain::Clear
+            if let Some(&terr) = self.cells.get(cell) {
+                terr == Terrain::Clear
             } else {
                 false
             }
@@ -62,9 +62,9 @@ impl Map for RicMap {
 
 pub trait MapUpdatableCells: Map {
     type MapErr: Debug;
-    fn update_cell(&mut self, cell: Cell, terrain: Terrain) -> Result<bool, Self::MapErr>;
 
-    fn cells(&self) -> BTreeMap<Cell, Terrain>;
+    /// Updates cells inside a [`Map`], without recreating the [`Map`]
+    fn update_cell(&mut self, cell: Cell, terrain: Terrain) -> Result<(), Self::MapErr>;
 }
 
 impl RicMap {
@@ -107,17 +107,13 @@ impl RicMap {
 impl MapUpdatableCells for RicMap {
     type MapErr = RicMapErr;
 
-    fn update_cell(&mut self, cell: Cell, terrain: Terrain) -> Result<bool, Self::MapErr> {
+    fn update_cell(&mut self, cell: Cell, terrain: Terrain) -> Result<(), Self::MapErr> {
         if !self.contains(cell) {
             return Err(RicMapErr::CellsOutside);
         }
 
         self.cells.insert(cell, terrain);
-        Ok(true)
-    }
-
-    fn cells(&self) -> BTreeMap<Cell, Terrain> {
-        self.cells.clone()
+        Ok(())
     }
 }
 

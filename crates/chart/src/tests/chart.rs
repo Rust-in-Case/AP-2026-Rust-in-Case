@@ -1,15 +1,11 @@
 #[cfg(test)]
 use crate::RicChart;
-use crate::line;
-use contractors::{
-    conformance::chart::{
-        generr_placing_cliffs, generr_placing_island, generr_placing_rocks, generr_placing_treasure, generr_solvable,
-        generr_vision, generr_water_connected,
-    },
-    geometry::{Cell, Direction},
+use contractors::conformance::chart::{
+    generr_placing_cliffs, generr_placing_island, generr_placing_rocks, generr_placing_treasure, generr_solvable,
+    generr_vision, generr_water_connected,
 };
 
-/* #[test]
+#[test]
 fn vis() {
     generr_vision::<RicChart>();
 }
@@ -42,15 +38,4 @@ fn treasure() {
 #[test]
 fn solvable() {
     generr_solvable::<RicChart>();
-} */
-
-#[test]
-fn edge() {
-    let other = Cell { q: 4, r: -2 };
-
-    let e: Vec<Cell> = line(Cell { q: 0, r: 0 }, other).collect();
-    let b: Vec<u32> = line(Cell { q: 0, r: 0 }, other).map(|c| c.distance(other)).collect();
-
-    println!("{:?}", e);
-    println!("{:?}", b);
 }

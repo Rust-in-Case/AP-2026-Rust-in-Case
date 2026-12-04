@@ -31,6 +31,8 @@ impl ShipInfo {
     /// Calculates the direction between the ship position and another [`Cell`]
     ///
     /// Returns a `Some(Direction)` or `None` if the cell is the same
+    #[allow(clippy::cast_possible_truncation)]
+    #[allow(clippy::cast_sign_loss)]
     pub fn direction(&self, other: Cell) -> Option<Direction> {
         let dq = f64::from(other.q - self.position.q);
         let dr = f64::from(other.r - self.position.r);
@@ -49,7 +51,6 @@ impl ShipInfo {
         let sector = ((angle_deg + 30.0) / 60.0).floor() as usize % 6;
 
         Some(match sector {
-            0 => Direction::East,
             1 => Direction::SouthEast,
             2 => Direction::SouthWest,
             3 => Direction::West,

@@ -440,7 +440,7 @@ impl RicChart {
     /// Assigns a [`Clue`] to an [`Island`]
     #[must_use]
     pub(super) fn clues_assign<R: Rng>(
-        island_ids: BTreeMap<IslandId, Vec<Cell>>,
+        island_ids: &BTreeMap<IslandId, Vec<Cell>>,
         clues: &[Clue],
         rng: &mut R,
         params: &Params,
@@ -516,13 +516,12 @@ impl RicChart {
     }
 
     /// Places the ships in the corners
+    #[allow(clippy::cast_possible_truncation)]
     pub(super) fn ships_place<M: Map>(map: &M, hull: u32) -> BTreeMap<ShipId, ShipInfo> {
         let mut ships = BTreeMap::new();
-        let mut i = 0;
 
-        for corner in map.corners() {
-            ships.insert(ShipId(i), ShipInfo::new(hull, corner));
-            i += 1;
+        for (i, corner) in map.corners().into_iter().enumerate() {
+            ships.insert(ShipId(i as u8), ShipInfo::new(hull, corner));
         }
 
         ships

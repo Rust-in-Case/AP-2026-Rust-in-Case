@@ -1,4 +1,4 @@
-///! Modules for the [`Map`] used by [`RicMap`]
+//! Modules for the [`Map`] used by [`RicMap`]
 mod errors;
 mod map;
 mod map_trait;

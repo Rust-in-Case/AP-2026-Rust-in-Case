@@ -1,4 +1,4 @@
-///! Trait implementation
+//! Trait implementation
 use contractors::geometry::{Cell, Map, Terrain};
 use std::collections::BTreeMap;
 

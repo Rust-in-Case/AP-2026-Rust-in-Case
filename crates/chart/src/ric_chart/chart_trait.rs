@@ -1,4 +1,4 @@
-///! Trait implementation
+//! Trait implementation
 use super::{IslandInfo, RicValidate, ShipInfo};
 use crate::RicMap;
 use contractors::clues::Clue;
@@ -129,7 +129,7 @@ impl Chart for RicChart {
         let clues: Vec<Clue> = Self::clues_generate(&mut rng, treasure, params.island_count, &map, map.corners())?;
         dbg!("Clues generated");
 
-        let islands = Self::clues_assign(island_fp, &clues, &mut rng, params);
+        let islands = Self::clues_assign(&island_fp, &clues, &mut rng, params);
         dbg!("Clues assigned");
 
         // 9. Solvability Check: Verify full clue intersection equals exactly 1 cell. Advance seed and retry if failed

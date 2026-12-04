@@ -256,6 +256,8 @@ pub fn line(start: Cell, end: Cell) -> impl Iterator<Item = Cell> {
 }
 
 /// Rounds fractional axial coordinates to the nearest hex.
+#[allow(clippy::cast_precision_loss)]
+#[allow(clippy::cast_possible_truncation)]
 fn round_cell(q: f64, r: f64) -> Cell {
     let s = -q - r;
     let (mut rq, mut rr, rs) = (q.round(), r.round(), s.round());

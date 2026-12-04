@@ -9,13 +9,13 @@ pub struct IslandInfo {
 }
 
 impl IslandInfo {
-    pub fn island(&self) -> &Box<dyn Island> {
-        &self.island
+    pub fn island(&self) -> &dyn Island {
+        self.island.as_ref()
     }
 
-    pub fn new(footprint: &Vec<Cell>, clue: Clue, island: Box<dyn Island>) -> Self {
+    pub fn new(footprint: &[Cell], clue: Clue, island: Box<dyn Island>) -> Self {
         Self {
-            footprint: footprint.clone(),
+            footprint: footprint.to_owned(),
             clue,
             island,
         }

@@ -5,13 +5,13 @@ use contractors::islandtrait::island::Island;
 use contractors::shared::IslandId;
 
 pub trait RicIslands: Chart {
-    fn island_get(&self, island: IslandId) -> Option<&Box<dyn Island>>;
+    fn island_get(&self, island: IslandId) -> Option<&dyn Island>;
 
     fn island_water_cells(&self, island: IslandId) -> Option<impl Iterator<Item = Cell>>;
 }
 
 impl RicIslands for RicChart {
-    fn island_get(&self, island: IslandId) -> Option<&Box<dyn Island>> {
+    fn island_get(&self, island: IslandId) -> Option<&dyn Island> {
         if let Some(info) = self.islands.get(&island) {
             Some(info.island())
         } else {
@@ -20,14 +20,10 @@ impl RicIslands for RicChart {
     }
 
     fn island_water_cells(&self, island: IslandId) -> Option<impl Iterator<Item = Cell>> {
-        if let Some(info) = self.islands.get(&island) {
-            Some(
-                info.footprint
-                    .iter()
-                    .flat_map(|c| c.ring(1).filter(|n| self.map().contains(*n) && self.map().is_water(*n))),
-            )
-        } else {
-            None
-        }
+        self.islands.get(&island).map(|info| {
+            info.footprint
+                .iter()
+                .flat_map(|c| c.ring(1).filter(|n| self.map().contains(*n) && self.map().is_water(*n)))
+        })
     }
 }

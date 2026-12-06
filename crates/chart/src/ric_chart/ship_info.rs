@@ -2,7 +2,7 @@ use contractors::geometry::{Cell, Direction};
 use contractors::shared::Round;
 
 /// Ship information, used in the
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ShipInfo {
     hull: u32,
     pub(super) position: Cell,
@@ -58,5 +58,19 @@ impl ShipInfo {
             5 => Direction::NorthEast,
             _ => Direction::East,
         })
+    }
+
+    pub fn full_clues(&self) -> u8 {
+        self.full_clues
+    }
+
+    pub fn sunken(&self) -> Option<u32> {
+        self.sunken
+    }
+}
+
+impl PartialOrd for ShipInfo {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.full_clues.cmp(&other.full_clues))
     }
 }

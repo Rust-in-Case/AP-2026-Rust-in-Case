@@ -453,7 +453,7 @@ impl RicChart {
                 let seed: Seed = rng.random();
                 let island = Self::island_create(*id, clue, seed, *params);
 
-                (*id, IslandInfo::new(footprint, clue, island))
+                (*id, IslandInfo::new(footprint, island))
             })
             .collect()
 
@@ -511,8 +511,22 @@ impl RicChart {
     }
 
     /// Ranking of the sips
+    ///
+    /// # Panics
+    ///
+    /// If somehow there are more than 6 ships
     pub(super) fn rank(&self) -> [ShipStanding; 6] {
-        todo!()
+        let ships: Vec<ShipStanding> = self
+            .ships
+            .iter()
+            .map(|(id, info)| ShipStanding {
+                ship: *id,
+                full_clues: info.full_clues(),
+                sunk_round: info.sunken(),
+            })
+            .collect();
+
+        ships.try_into().expect("Expected exactly 6 ships standing")
     }
 
     /// Places the ships in the corners

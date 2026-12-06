@@ -1,5 +1,5 @@
 //! Trait implementation
-use super::{IslandInfo, RicValidate, ShipInfo};
+use super::{IslandInfo, RicApply, RicValidate, ShipInfo, ValidatedAction};
 use crate::RicMap;
 use contractors::clues::Clue;
 use contractors::conformance::chart::{Action, Chart, GenError, Outcome, Rejection, Report, ShipView, SpectatorView};
@@ -72,7 +72,7 @@ pub struct RicChart {
 }
 
 impl Chart for RicChart {
-    type ValidatedAction = ();
+    type ValidatedAction = ValidatedAction;
 
     /// Generate the archipelago, returns a [`GenError`] if some step fails
     ///
@@ -174,16 +174,26 @@ impl Chart for RicChart {
             Action::AcceptAlliance { proposer } => self.validate_alliance(*proposer, ship),
             Action::BreakAlliance => self.validate_break(ship),
             Action::Declare => self.validate_declare(ship),
-            Action::Hold => Ok(()),
+            Action::Hold => Ok(ValidatedAction::Hold),
             _ => Err(Rejection::OutsideArchipelago),
         }
-
-        // Ok(Self::ValidatedAction::Ok)
     }
 
     /// Apply an already validated action. Cannot fail.
     fn apply(&mut self, action: Self::ValidatedAction) -> Vec<Report> {
-        todo!()
+        match action {
+            ValidatedAction::Move { ship, to } => self.apply_move(ship, to),
+            ValidatedAction::Moor { ship, island } => self.apply_moor(ship, island),
+            ValidatedAction::AskClue { ship, island } => self.apply_askclue(ship, island),
+            ValidatedAction::Bombard { from, to } => self.apply_bombard(from, to),
+            ValidatedAction::ProposeAlliance { from, to } => self.apply_proposal(from, to),
+            ValidatedAction::AcceptAlliance { from, to } => self.apply_alliance(from, to),
+            ValidatedAction::BreakAlliance { ship } => self.apply_break(ship),
+            ValidatedAction::Declare { ship } => self.apply_declare(ship),
+            ValidatedAction::Hold => (),
+        }
+
+        vec![]
     }
 
     /// End of round: the round number advances and the Islands take their turn.

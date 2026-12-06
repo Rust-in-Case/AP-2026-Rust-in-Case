@@ -11,6 +11,10 @@ impl IslandInfo {
         self.island.as_ref()
     }
 
+    pub fn island_mut(&mut self) -> &mut dyn Island {
+        self.island.as_mut()
+    }
+
     pub fn new(footprint: &[Cell], island: Box<dyn Island>) -> Self {
         Self {
             footprint: footprint.to_owned(),

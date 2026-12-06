@@ -28,6 +28,14 @@ impl ShipInfo {
         self.hull > 0
     }
 
+    pub fn damage(&mut self, damage: u32, round: Round) {
+        self.hull = self.hull.saturating_sub(damage);
+
+        if self.hull == 0 {
+            self.sunken = Some(round);
+        }
+    }
+
     /// Calculates the direction between the ship position and another [`Cell`]
     ///
     /// Returns a `Some(Direction)` or `None` if the cell is the same

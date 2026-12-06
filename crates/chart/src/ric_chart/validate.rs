@@ -1,5 +1,5 @@
 use super::{RicChart, RicIslands, ShipInfo};
-use contractors::conformance::chart::{Chart, Rejection};
+use contractors::conformance::chart::{Action, Chart, Rejection};
 use contractors::geometry::{Cell, Direction, Map};
 use contractors::islandtrait::island::MoorResponse;
 use contractors::shared::{IslandId, ShipId};
@@ -132,7 +132,7 @@ impl RicValidate for RicChart {
                 Self::resolve_direction(info, to, *ship_id)?;
             }
 
-            Ok(())
+            Ok(ValidatedAction::Move { ship, to })
         }
     }
 
@@ -149,7 +149,7 @@ impl RicValidate for RicChart {
 
         if water_cells.any(|c| info.position == c) {
             match island_dyn.can_moor(ship) {
-                MoorResponse::Accepted => Ok(()),
+                MoorResponse::Accepted => Ok(ValidatedAction::Moor { ship, island }),
                 // MoorResponse::Refused => Err(Rejection::IslandRefused),
                 // MoorResponse::NoBerth => Err(Rejection::IslandRefused),
                 _ => Err(Rejection::IslandRefused),
@@ -163,7 +163,7 @@ impl RicValidate for RicChart {
         let info = self.ship_exists_alive(ship)?;
 
         if info.position == self.treasure {
-            Ok(())
+            Ok(ValidatedAction::Declare { ship })
         } else {
             Err(Rejection::OutsideArchipelago)
         }
@@ -176,7 +176,7 @@ impl RicValidate for RicChart {
         if self.alliances.contains(&(from, to)) || self.alliances.contains(&(to, from)) {
             Err(Rejection::AlreadyAllied)
         } else {
-            Ok(())
+            Ok(ValidatedAction::ProposeAlliance { from, to })
         }
     }
 
@@ -189,7 +189,7 @@ impl RicValidate for RicChart {
         } else if self.proposals.contains(&(from, to)) || self.proposals.contains(&(to, from)) {
             Err(Rejection::NoSuchProposal)
         } else {
-            Ok(())
+            Ok(ValidatedAction::AcceptAlliance { from, to })
         }
     }
 
@@ -198,7 +198,7 @@ impl RicValidate for RicChart {
 
         for (ally_1, ally_2) in &self.alliances {
             if *ally_1 == ship || *ally_2 == ship {
-                return Ok(());
+                return Ok(ValidatedAction::BreakAlliance { ship });
             }
         }
 
@@ -223,7 +223,7 @@ impl RicValidate for RicChart {
         if !island_dyn.has_more_to_offer(ship) {
             return Err(Rejection::IslandRefused);
         }
-        Ok(())
+        Ok(ValidatedAction::AskClue { ship, island })
     }
 
     fn validate_bombard(&self, from: ShipId, to: ShipId) -> Result<Self::ValidatedAction, Rejection> {
@@ -242,7 +242,7 @@ impl RicValidate for RicChart {
             .map(|c| c.distance(end_pos))
             .is_sorted_by(|prev, curr| curr - prev <= 1)
         {
-            Ok(())
+            Ok(ValidatedAction::Bombard { from, to })
         } else {
             Err(Rejection::NotVisible)
         }
@@ -306,4 +306,17 @@ fn round_cell(q: f64, r: f64) -> Cell {
         q: rq as i32,
         r: rr as i32,
     }
+}
+
+#[derive(Debug)]
+pub enum ValidatedAction {
+    Move { ship: ShipId, to: Cell },
+    Moor { ship: ShipId, island: IslandId },
+    AskClue { ship: ShipId, island: IslandId },
+    Bombard { from: ShipId, to: ShipId },
+    ProposeAlliance { from: ShipId, to: ShipId },
+    AcceptAlliance { from: ShipId, to: ShipId },
+    BreakAlliance { ship: ShipId },
+    Declare { ship: ShipId },
+    Hold,
 }

@@ -11,27 +11,27 @@ fn vis() {
 }
 
 #[test]
-fn island() {
+fn island_place() {
     generr_placing_island::<RicChart>();
 }
 
 #[test]
-fn cliff() {
+fn cliff_place() {
     generr_placing_cliffs::<RicChart>();
 }
 
 #[test]
-fn rocks() {
+fn rocks_place() {
     generr_placing_rocks::<RicChart>();
 }
 
 #[test]
-fn water() {
+fn water_connected() {
     generr_water_connected::<RicChart>();
 }
 
 #[test]
-fn treasure() {
+fn treasure_place() {
     generr_placing_treasure::<RicChart>();
 }
 

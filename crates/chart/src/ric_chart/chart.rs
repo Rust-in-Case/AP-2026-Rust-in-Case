@@ -506,7 +506,7 @@ impl RicChart {
     }
 
     /// Creates an [`Island`]
-    fn island_create(island_id: IslandId, clue: Clue, seed: Seed, params: Params) -> Box<dyn Island> {
+    fn island_create(_island_id: IslandId, _clue: Clue, _seed: Seed, _params: Params) -> Box<dyn Island> {
         todo!()
     }
 

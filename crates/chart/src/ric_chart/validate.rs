@@ -1,6 +1,7 @@
 use super::{RicChart, RicIslands, ShipInfo};
 use contractors::conformance::chart::{Chart, Rejection};
-use contractors::geometry::{Cell, Direction, Map, Terrain};
+use contractors::geometry::{Cell, Direction, Map};
+use contractors::islandtrait::island::MoorResponse;
 use contractors::shared::{IslandId, ShipId};
 use contractors::wind::wind_at;
 
@@ -30,6 +31,8 @@ pub trait RicValidate: Chart {
     /// # Errors
     ///
     /// - [`Rejection::OutOfRange`] if mooring is not currently permitted/in range.
+    /// - [`Rejection::IslandRefused`]
+    /// - [`Rejection::NotAdjacentToIsland`]
     fn validate_moor(&self, ship: ShipId, island: IslandId) -> Result<Self::ValidatedAction, Rejection>;
 
     /// [`Action::Declare`] validation.
@@ -38,7 +41,6 @@ pub trait RicValidate: Chart {
     ///
     /// # Errors
     ///
-    /// - [`Rejection::NoSuchShip`] if `ship` does not exist or is sunk.
     /// - [`Rejection::OutsideArchipelago`] if `ship` is not on the treasure cell.
     fn validate_declare(&self, ship: ShipId) -> Result<Self::ValidatedAction, Rejection>;
 
@@ -66,6 +68,12 @@ pub trait RicValidate: Chart {
     fn validate_break(&self, ship: ShipId) -> Result<Self::ValidatedAction, Rejection>;
 
     /// [`Action::AskClue`] validation.
+    ///
+    /// # Errors
+    ///
+    /// - [`Rejection::NotMoored`]
+    /// - [`Rejection::OutsideArchipelago`]
+    /// - [`Rejection::IslandRefused`]
     fn validate_askclue(&self, ship: ShipId) -> Result<Self::ValidatedAction, Rejection>;
 
     /// [`Action::Bombard`] validation.
@@ -91,6 +99,7 @@ pub trait RicValidate: Chart {
     /// # Errors
     ///
     /// [`Rejection::NoSuchShip`]
+    /// [`Rejection::TargetHasSunk`]
     fn ship_exists_alive(&self, ship: ShipId) -> Result<ShipInfo, Rejection>;
 }
 
@@ -130,17 +139,24 @@ impl RicValidate for RicChart {
     fn validate_moor(&self, ship: ShipId, island: IslandId) -> Result<Self::ValidatedAction, Rejection> {
         let info = self.ship_exists_alive(ship)?;
 
-        todo!();
-        Ok(())
-        /*  if info
-            .position
-            .ring(1)
-            .any(|c| self.map().terrain(c) == Some(Terrain::Island(island)))
-        {
-            Ok(())
+        let Some(island_dyn) = self.island_get(island) else {
+            return Err(Rejection::OutOfRange);
+        };
+
+        let Some(mut water_cells) = self.island_water_cells(island) else {
+            return Err(Rejection::OutOfRange);
+        };
+
+        if water_cells.any(|c| info.position == c) {
+            match island_dyn.can_moor(ship) {
+                MoorResponse::Accepted => Ok(()),
+                // MoorResponse::Refused => Err(Rejection::IslandRefused),
+                // MoorResponse::NoBerth => Err(Rejection::IslandRefused),
+                _ => Err(Rejection::IslandRefused),
+            }
         } else {
             Err(Rejection::NotAdjacentToIsland)
-        } */
+        }
     }
 
     fn validate_declare(&self, ship: ShipId) -> Result<Self::ValidatedAction, Rejection> {
@@ -191,6 +207,22 @@ impl RicValidate for RicChart {
 
     fn validate_askclue(&self, ship: ShipId) -> Result<Self::ValidatedAction, Rejection> {
         self.ship_exists_alive(ship)?;
+
+        let Some(&island) = self.moored.get(&ship) else {
+            return Err(Rejection::NotMoored);
+        };
+
+        let Some(island_dyn) = self.island_get(island) else {
+            return Err(Rejection::OutsideArchipelago);
+        };
+
+        if !island_dyn.is_moored(ship) {
+            return Err(Rejection::NotMoored);
+        }
+
+        if !island_dyn.has_more_to_offer(ship) {
+            return Err(Rejection::IslandRefused);
+        }
         Ok(())
     }
 
@@ -225,7 +257,7 @@ impl RicValidate for RicChart {
         if info.ship_alive() {
             Ok(*info)
         } else {
-            Err(Rejection::NoSuchShip)
+            Err(Rejection::TargetHasSunk)
         }
     }
 }
@@ -247,11 +279,11 @@ pub fn line(start: Cell, end: Cell) -> impl Iterator<Item = Cell> {
         let r = start_r + delta_r * t;
 
         // Opposite nudges break ties on either side of an edge
-        let a = round_cell(q + 0.000001, r + 0.000001);
-        let b = round_cell(q - 0.000001, r - 0.000001);
+        let cell_a = round_cell(q + 0.000_001, r + 0.000_001);
+        let cell_b = round_cell(q - 0.000_001, r - 0.000_001);
 
-        let second = (a.q != b.q || a.r != b.r).then_some(b);
-        iter::once(a).chain(second)
+        let second = (cell_a.q != cell_b.q || cell_a.r != cell_b.r).then_some(cell_b);
+        iter::once(cell_a).chain(second)
     })
 }
 

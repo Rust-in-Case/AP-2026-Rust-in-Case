@@ -180,7 +180,7 @@ impl Chart for RicChart {
     }
 
     /// Apply an already validated action. Cannot fail.
-    fn apply(&mut self, action: Self::ValidatedAction) -> Vec<Report> {
+    fn apply(&mut self, action: Self::ValidatedAction) {
         match action {
             ValidatedAction::Move { ship, to } => self.apply_move(ship, to),
             ValidatedAction::Moor { ship, island } => self.apply_moor(ship, island),
@@ -192,8 +192,6 @@ impl Chart for RicChart {
             ValidatedAction::Declare { ship } => self.apply_declare(ship),
             ValidatedAction::Hold => (),
         }
-
-        vec![]
     }
 
     /// End of round: the round number advances and the Islands take their turn.
@@ -244,5 +242,17 @@ impl Chart for RicChart {
     /// The current [`Round`]
     fn round(&self) -> Round {
         self.round
+    }
+
+    fn is_sunken(&self, ship_id: ShipId) -> bool {
+        if let Some(ship) = self.ships.get(&ship_id) {
+            ship.ship_alive()
+        } else {
+            true
+        }
+    }
+
+    fn learn(&mut self, to: ShipId, clues: &[Clue]) {
+        todo!()
     }
 }

@@ -1,5 +1,5 @@
 use super::{RicChart, RicIslands, ShipInfo};
-use contractors::conformance::chart::{Action, Chart, Rejection};
+use contractors::conformance::chart::{Chart, Rejection};
 use contractors::geometry::{Cell, Direction, Map};
 use contractors::islandtrait::island::MoorResponse;
 use contractors::shared::{IslandId, ShipId};
@@ -186,7 +186,7 @@ impl RicValidate for RicChart {
 
         if self.alliances.contains(&(from, to)) || self.alliances.contains(&(to, from)) {
             Err(Rejection::AlreadyAllied)
-        } else if self.proposals.contains(&(from, to)) || self.proposals.contains(&(to, from)) {
+        } else if !self.proposals.contains(&(from, to)) {
             Err(Rejection::NoSuchProposal)
         } else {
             Ok(ValidatedAction::AcceptAlliance { from, to })
@@ -196,13 +196,16 @@ impl RicValidate for RicChart {
     fn validate_break(&self, ship: ShipId) -> Result<Self::ValidatedAction, Rejection> {
         self.ship_exists_alive(ship)?;
 
-        for (ally_1, ally_2) in &self.alliances {
-            if *ally_1 == ship || *ally_2 == ship {
-                return Ok(ValidatedAction::BreakAlliance { ship });
-            }
+        if self
+            .alliances
+            .iter()
+            .position(|(from, to)| from == &ship || to == &ship)
+            .is_some()
+        {
+            Ok(ValidatedAction::BreakAlliance { ship })
+        } else {
+            Err(Rejection::NotAllied)
         }
-
-        Err(Rejection::NotAllied)
     }
 
     fn validate_askclue(&self, ship: ShipId) -> Result<Self::ValidatedAction, Rejection> {

@@ -55,19 +55,39 @@ impl RicApply for RicChart {
         todo!();
     }
 
-    fn apply_proposal(&mut self, _from: ShipId, _to: ShipId) {
-        todo!();
+    fn apply_proposal(&mut self, from: ShipId, to: ShipId) {
+        if self.proposals.contains(&(from, to)) {
+            return;
+        }
+
+        self.proposals.push((from, to));
     }
 
-    fn apply_alliance(&mut self, _from: ShipId, _to: ShipId) {
-        todo!();
+    fn apply_alliance(&mut self, from: ShipId, to: ShipId) {
+        if !self.alliances.contains(&(from, to)) {
+            return;
+        }
+
+        self.proposals
+            .iter()
+            .position(|(f, t)| (f, t) == (&from, &to))
+            .map(|index| self.proposals.remove(index));
+
+        self.alliances.push((from, to));
     }
 
-    fn apply_break(&mut self, _ship: ShipId) {
-        todo!();
+    fn apply_break(&mut self, ship: ShipId) {
+        self.alliances
+            .iter()
+            .position(|(from, to)| from == &ship || to == &ship)
+            .map(|index| self.alliances.remove(index));
     }
 
-    fn apply_declare(&mut self, _ship: ShipId) {
-        todo!();
+    fn apply_declare(&mut self, ship: ShipId) {
+        if !self.ships.contains_key(&ship) {
+            return;
+        };
+
+        self.winner = Some(ship);
     }
 }

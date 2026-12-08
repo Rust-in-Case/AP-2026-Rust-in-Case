@@ -201,7 +201,7 @@ impl Chart for RicChart {
     }
 
     /// What a Ship is permitted to see.
-    fn view_for(&self, ship: ShipId) -> Option<ShipView> {
+    fn view_for(&self, _ship: ShipId) -> Option<ShipView> {
         todo!()
     }
 
@@ -252,7 +252,7 @@ impl Chart for RicChart {
         }
     }
 
-    fn learn(&mut self, to: ShipId, clues: &[Clue]) {
+    fn learn(&mut self, _to: ShipId, _clues: &[Clue]) {
         todo!()
     }
 }

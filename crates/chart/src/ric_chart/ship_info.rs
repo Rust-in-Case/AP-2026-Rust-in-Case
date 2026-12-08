@@ -28,8 +28,9 @@ impl ShipInfo {
         self.hull > 0
     }
 
-    pub fn damage(&mut self, damage: u32, round: Round) {
-        self.hull = self.hull.saturating_sub(damage);
+    /// Damages a ship by some amount
+    pub fn damage(&mut self, amount: u32, round: Round) {
+        self.hull = self.hull.saturating_sub(amount);
 
         if self.hull == 0 {
             self.sunken = Some(round);

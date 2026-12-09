@@ -1,6 +1,6 @@
 #[cfg(test)]
 use crate::RicChart;
-use contractors::conformance::chart::{
+use contractors::conformance::{
     generr_placing_cliffs, generr_placing_island, generr_placing_rocks, generr_placing_treasure, generr_solvable,
     generr_vision, generr_water_connected,
 };

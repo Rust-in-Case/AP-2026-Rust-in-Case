@@ -1,8 +1,9 @@
 use super::{RicChart, RicIslands, ShipInfo};
-use contractors::conformance::chart::{Chart, Rejection};
+use contractors::conformance::Chart;
 use contractors::geometry::{Cell, Direction, Map};
 use contractors::islandtrait::island::MoorResponse;
 use contractors::shared::{IslandId, ShipId};
+use contractors::views::Rejection;
 use contractors::wind::wind_at;
 
 /// Action-specific validation methods for a [`Chart`].
@@ -78,62 +79,51 @@ pub trait RicValidate: Chart {
 
     /// [`Action::Bombard`] validation.
     fn validate_bombard(&self, from: ShipId, to: ShipId) -> Result<Self::ValidatedAction, Rejection>;
-
-    /// Resolves the movement [`Direction`] toward `to` from `info`, or rejects the move
-    /// if `to` is already occupied by `ship`.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Rejection::CellOccupied`] with `by: ship` when `info.direction(to)`
-    /// yields `None` (no valid/open direction to `to`, treated here as cell occupancy).
-    fn resolve_direction(info: &ShipInfo, to: Cell, ship: ShipId) -> Result<Direction, Rejection> {
-        if let Some(dir) = info.direction(to) {
-            Ok(dir)
-        } else {
-            Err(Rejection::CellOccupied { by: ship })
-        }
-    }
-
-    /// Checks wether or not a ship exists and is alive
-    ///
-    /// # Errors
-    ///
-    /// [`Rejection::NoSuchShip`]
-    /// [`Rejection::TargetHasSunk`]
-    fn ship_exists_alive(&self, ship: ShipId) -> Result<ShipInfo, Rejection>;
 }
 
 impl RicValidate for RicChart {
     fn validate_move(&self, ship: ShipId, to: Cell) -> Result<Self::ValidatedAction, Rejection> {
         // Wants to move outside the archipelago
         if !self.map().contains(to) {
-            Err(Rejection::OutsideArchipelago)
-        // Ship want to start walking
-        } else if self.map().is_land(to) {
-            Err(Rejection::CellIsLand)
-        // Check if this ship exists
-        } else {
-            let info = self.ship_exists_alive(ship)?;
-
-            let move_dir = Self::resolve_direction(&info, to, ship)?;
-            let wind_dir = wind_at(self.weather_seed(), self.round());
-
-            // Ship wants to move against the wind
-            if wind_dir.relative_angle(move_dir) == 3 {
-                return Err(Rejection::AgainstTheWind);
-            }
-
-            // Cell is occupied by another ship
-            for (ship_id, info) in &self.ships {
-                if ship == *ship_id {
-                    continue;
-                }
-
-                Self::resolve_direction(info, to, *ship_id)?;
-            }
-
-            Ok(ValidatedAction::Move { ship, to })
+            return Err(Rejection::OutsideArchipelago);
         }
+
+        // Ship want to start walking
+        if self.map().is_land(to) {
+            return Err(Rejection::CellIsLand);
+        }
+
+        // Check if this ship exists
+        let info = self.ship_exists_alive(ship)?;
+        let distance = info.position.distance(to);
+
+        if distance == 0 {
+            return Err(Rejection::CellOccupied);
+        }
+
+        if distance > 1 {
+            return Err(Rejection::NotANeighbour);
+        }
+
+        let move_dir = Self::valid_direction(&info, to)?;
+        let wind_dir = wind_at(self.weather_seed(), self.round());
+
+        // Ship wants to move against the wind
+        if wind_dir.relative_angle(move_dir) == 3 {
+            return Err(Rejection::AgainstTheWind);
+        }
+
+        // Cell is occupied by another ship
+        for (&ship_id, info) in &self.ships {
+            if ship == ship_id {
+                continue;
+            }
+
+            // Returns [`Rejection::CellOccupied`] if there is another ship there
+            Self::valid_direction(info, to)?;
+        }
+
+        Ok(ValidatedAction::Move { ship, to })
     }
 
     fn validate_moor(&self, ship: ShipId, island: IslandId) -> Result<Self::ValidatedAction, Rejection> {
@@ -155,7 +145,7 @@ impl RicValidate for RicChart {
                 _ => Err(Rejection::IslandRefused),
             }
         } else {
-            Err(Rejection::NotAdjacentToIsland)
+            Err(Rejection::OutOfRange)
         }
     }
 
@@ -173,20 +163,18 @@ impl RicValidate for RicChart {
         self.ship_exists_alive(from)?;
         self.ship_exists_alive(to)?;
 
-        if self.alliances.contains(&(from, to)) || self.alliances.contains(&(to, from)) {
-            Err(Rejection::AlreadyAllied)
-        } else {
-            Ok(ValidatedAction::ProposeAlliance { from, to })
-        }
+        self.check_alliance(from, to)?;
+
+        Ok(ValidatedAction::ProposeAlliance { from, to })
     }
 
     fn validate_alliance(&self, from: ShipId, to: ShipId) -> Result<Self::ValidatedAction, Rejection> {
         self.ship_exists_alive(from)?;
         self.ship_exists_alive(to)?;
 
-        if self.alliances.contains(&(from, to)) || self.alliances.contains(&(to, from)) {
-            Err(Rejection::AlreadyAllied)
-        } else if !self.proposals.contains(&(from, to)) {
+        self.check_alliance(from, to)?;
+
+        if !self.proposals.contains(&(from, to)) {
             Err(Rejection::NoSuchProposal)
         } else {
             Ok(ValidatedAction::AcceptAlliance { from, to })
@@ -250,10 +238,18 @@ impl RicValidate for RicChart {
             Err(Rejection::NotVisible)
         }
     }
+}
 
+impl RicChart {
+    /// Checks wether or not a ship exists and is alive
+    ///
+    /// # Errors
+    ///
+    /// - [`Rejection::OutsideArchipelago`]
+    /// - [`Rejection::TargetHasSunk`]
     fn ship_exists_alive(&self, ship: ShipId) -> Result<ShipInfo, Rejection> {
         let Some(info) = self.ships.get(&ship) else {
-            return Err(Rejection::NoSuchShip);
+            return Err(Rejection::OutsideArchipelago);
         };
 
         // Ship is dead
@@ -261,6 +257,41 @@ impl RicValidate for RicChart {
             Ok(*info)
         } else {
             Err(Rejection::TargetHasSunk)
+        }
+    }
+
+    /// Checks if a [`ShipId`] is already allied
+    ///
+    /// # Errors
+    ///
+    /// [`Rejection::AlreadyAllied`]
+    fn check_alliance(&self, from: ShipId, to: ShipId) -> Result<(), Rejection> {
+        if let Some(&(ally_1, ally_2)) = self
+            .alliances
+            .iter()
+            .find(|(ally_1, ally_2)| ally_1 == &from || ally_2 == &from || ally_1 == &to || ally_2 == &to)
+        {
+            if ally_1 == from || ally_2 == from {
+                Err(Rejection::AlreadyAllied { with: ally_2 })
+            } else {
+                Err(Rejection::AlreadyAllied { with: ally_1 })
+            }
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Resolves the movement [`Direction`] toward `to` from `info`, or rejects the move
+    /// if `to` is already occupied by `ship`.
+    ///
+    /// # Errors
+    ///
+    /// [`Rejection::CellOccupied`]
+    fn valid_direction(info: &ShipInfo, to: Cell) -> Result<Direction, Rejection> {
+        if let Some(dir) = info.direction(to) {
+            Ok(dir)
+        } else {
+            Err(Rejection::CellOccupied)
         }
     }
 }

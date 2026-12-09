@@ -1,5 +1,5 @@
 use super::RicChart;
-use contractors::conformance::chart::Chart;
+use contractors::conformance::Chart;
 use contractors::geometry::{Cell, Map};
 use contractors::islandtrait::island::Island;
 use contractors::shared::IslandId;

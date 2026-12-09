@@ -2,58 +2,13 @@
 use super::{IslandInfo, RicApply, RicValidate, ShipInfo, ValidatedAction};
 use crate::RicMap;
 use contractors::clues::Clue;
-use contractors::conformance::chart::{Action, Chart, GenError, Outcome, Rejection, Report, ShipView, SpectatorView};
+use contractors::conformance::{Chart, GenError, Outcome};
 use contractors::geometry::{Cell, Map};
 use contractors::shared::{IslandId, Params, Round, Seed, ShipId};
+use contractors::views::{Rejection, Report, ShipView, SpectatorView};
 use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 use std::collections::BTreeMap;
-
-/* #[non_exhaustive]
-#[derive(Copy, Clone, PartialEq, Eq, Debug)]
-pub enum Action {
-    /// Moves the Ship to a neighboring cell.
-    Move {
-        /// Destination cell.
-        to: Cell,
-    },
-
-    /// Attempts to moor the Ship at an Island.
-    Moor {
-        /// Identifier of the Island where the Ship intends to moor.
-        island: IslandId,
-    },
-
-    /// Requests a Clue from the Island where the Ship is moored.
-    AskClue,
-
-    /// Attempts to bombard another Ship.
-    Bombard {
-        /// Identifier of the Ship being targeted.
-        target: ShipId,
-    },
-
-    /// Proposes an alliance to another Ship.
-    ProposeAlliance {
-        /// Identifier of the Ship receiving the proposal.
-        to: ShipId,
-    },
-
-    /// Accepts an existing alliance proposal.
-    AcceptAlliance {
-        /// Identifier of the Ship that proposed the alliance.
-        proposer: ShipId,
-    },
-
-    /// Breaks the Ship's current alliance.
-    BreakAlliance,
-
-    /// Declares that the Treasure is located at the Ship's current cell.
-    Declare,
-
-    /// Performs no action during the round.
-    Hold,
-} */
 
 /// Rust in Case [`Chart`]
 pub struct RicChart {
@@ -162,7 +117,7 @@ impl Chart for RicChart {
     /// See [`Rejection`] definitions
     fn validate(&self, ship: ShipId, action: &Action) -> Result<Self::ValidatedAction, Rejection> {
         if !self.ships.contains_key(&ship) {
-            return Err(Rejection::NoSuchShip);
+            return Err(Rejection::OutsideArchipelago);
         }
 
         match action {

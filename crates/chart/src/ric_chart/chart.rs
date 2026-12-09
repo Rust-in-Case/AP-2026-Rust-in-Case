@@ -2,7 +2,7 @@ use super::{RicChart, ShipInfo};
 use crate::ric_chart::island_info::IslandInfo;
 use crate::{MapUpdatableCells, RicMap, RicMapErr};
 use contractors::clues::{Axis, Bound, Clue};
-use contractors::conformance::chart::{GenErrItem, GenError, ShipStanding};
+use contractors::conformance::{GenErrItem, GenError, ShipStanding};
 use contractors::geometry::{Cell, Map, Terrain};
 use contractors::islandtrait::island::Island;
 use contractors::shared::{IslandId, Params, Seed, ShipId};

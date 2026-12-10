@@ -174,10 +174,10 @@ impl RicValidate for RicChart {
 
         self.check_alliance(from, to)?;
 
-        if !self.proposals.contains(&(from, to)) {
-            Err(Rejection::NoSuchProposal)
-        } else {
+        if self.proposals.contains(&(from, to)) {
             Ok(ValidatedAction::AcceptAlliance { from, to })
+        } else {
+            Err(Rejection::NoSuchProposal)
         }
     }
 

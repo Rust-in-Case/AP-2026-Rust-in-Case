@@ -86,7 +86,7 @@ impl RicApply for RicChart {
     fn apply_declare(&mut self, ship: ShipId) {
         if !self.ships.contains_key(&ship) {
             return;
-        };
+        }
 
         self.winner = Some(ship);
     }

@@ -1,41 +1,68 @@
 #[cfg(test)]
 use crate::RicChart;
 use contractors::conformance::{
-    generr_placing_cliffs, generr_placing_island, generr_placing_rocks, generr_placing_treasure, generr_solvable,
-    generr_vision, generr_water_connected,
+    advance_round, apply, generate, is_sunken, learn, map, outcome, params, round, spectator_view, validate, view_for,
+    weather_seed,
 };
 
+/*
 #[test]
-fn vis() {
-    generr_vision::<RicChart>();
+fn test_all() {
+    all::<RicChart>();
+}
+*/
+
+#[test]
+fn test_generate() {
+    generate::<RicChart>();
+}
+#[test]
+fn test_params() {
+    params::<RicChart>();
+}
+#[test]
+fn test_map() {
+    map::<RicChart>();
+}
+#[test]
+fn test_weather_seed() {
+    weather_seed::<RicChart>();
+}
+#[test]
+fn test_is_sunken() {
+    is_sunken::<RicChart>();
+}
+#[test]
+fn test_spectator_view() {
+    spectator_view::<RicChart>();
+}
+#[test]
+fn test_view_for() {
+    view_for::<RicChart>();
+}
+#[test]
+fn test_validate() {
+    validate::<RicChart>();
+}
+#[test]
+fn test_apply() {
+    apply::<RicChart>();
+}
+#[test]
+fn test_round() {
+    round::<RicChart>();
+}
+#[test]
+fn test_outcome() {
+    outcome::<RicChart>();
+}
+#[test]
+fn test_advance_round() {
+    advance_round::<RicChart>();
 }
 
 #[test]
-fn island_place() {
-    generr_placing_island::<RicChart>();
-}
 
-#[test]
-fn cliff_place() {
-    generr_placing_cliffs::<RicChart>();
-}
-
-#[test]
-fn rocks_place() {
-    generr_placing_rocks::<RicChart>();
-}
-
-#[test]
-fn water_connected() {
-    generr_water_connected::<RicChart>();
-}
-
-#[test]
-fn treasure_place() {
-    generr_placing_treasure::<RicChart>();
-}
-
-#[test]
-fn solvable() {
-    generr_solvable::<RicChart>();
+fn test_learn() {
+    learn::<RicChart>();
 }

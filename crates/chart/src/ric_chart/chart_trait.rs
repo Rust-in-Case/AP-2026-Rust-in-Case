@@ -2,8 +2,9 @@
 use super::{IslandInfo, RicApply, RicValidate, ShipInfo, ValidatedAction};
 use crate::RicMap;
 use contractors::clues::Clue;
-use contractors::conformance::{Chart, GenError, Outcome};
+use contractors::conformance::{Chart, GenError};
 use contractors::geometry::{Cell, Map};
+use contractors::messages::messages::info_types::{Action, Outcome};
 use contractors::shared::{IslandId, Params, Round, Seed, ShipId};
 use contractors::views::{Rejection, Report, ShipView, SpectatorView};
 use rand::{Rng, SeedableRng};
@@ -14,7 +15,7 @@ use std::collections::BTreeMap;
 pub struct RicChart {
     map: RicMap,
     round: Round,
-    clues: Vec<Clue>,
+    _clues: Vec<Clue>,
     pub(super) islands: BTreeMap<IslandId, IslandInfo>,
     pub(super) moored: BTreeMap<ShipId, IslandId>,
     params: Params,
@@ -46,7 +47,7 @@ impl Chart for RicChart {
         if radius <= params.vision_range {
             return Err(GenError::VisionRangeTooHigh);
         }
-        dbg!("Passed 2");
+        // dbg!("Passed 2");
 
         let mut map = match Self::map_generate(radius) {
             Ok(val) => val,
@@ -55,49 +56,49 @@ impl Chart for RicChart {
                 Self::empty_map()
             }
         };
-        dbg!("Generated a map");
+        // dbg!("Generated a map");
 
         // 3. Place `island_count` connected island footprints.
         let island_fp = Self::island_place(&mut rng, &mut map, params.island_count)?;
-        dbg!("Placed islands");
+        // dbg!("Placed islands");
 
         let retries = 3;
 
         // 4. Place `cliff_count` cliffs (must not touch islands or sea corners/adjacent cells)
         Self::cliff_place(&mut rng, &mut map, params.cliff_count, retries)?;
-        dbg!("Placed cliffs");
+        // dbg!("Placed cliffs");
 
         // 5. Place `rock_count` rocks on clear water (never on corners or adjacent cells).
         Self::rock_place(&mut rng, &mut map, params.rock_count, retries)?;
-        dbg!("Placed rocks");
+        // dbg!("Placed rocks");
 
         // 6. Connectivity Check: Verify clear water is fully connected without crossing rocks
         if !Self::water_connected(&map) {
             return Err(GenError::WaterNotConnected);
         }
-        dbg!("Water is connected");
+        // dbg!("Water is connected");
 
         // 7. Treasure Placement: Select clear water cell not adjacent to land/corners. Retry if impossible.
         let treasure = Self::treasure_place(&mut rng, &map)?;
-        dbg!("Treasure placed");
+        // dbg!("Treasure placed");
 
         // 8. Assign one CLUE to each Island (Section 4).
         let clues: Vec<Clue> = Self::clues_generate(&mut rng, treasure, params.island_count, &map, map.corners())?;
-        dbg!("Clues generated");
+        // dbg!("Clues generated");
 
         let islands = Self::clues_assign(&island_fp, &clues, &mut rng, params);
-        dbg!("Clues assigned");
+        // dbg!("Clues assigned");
 
         // 9. Solvability Check: Verify full clue intersection equals exactly 1 cell. Advance seed and retry if failed
         Self::solvable(&map, &clues, treasure)?;
-        dbg!("Solvable!");
+        // dbg!("Solvable!");
 
         let ships = Self::ships_place(&map, params.hull_strength);
 
         Ok(Self {
             map,
             round: 0,
-            clues,
+            _clues: clues,
             params: *params,
             islands,
             moored: BTreeMap::new(),

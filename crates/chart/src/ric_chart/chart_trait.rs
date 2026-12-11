@@ -80,11 +80,9 @@ impl Chart for RicChart {
 
         // 7. Treasure Placement: Select clear water cell not adjacent to land/corners. Retry if impossible.
         let treasure = Self::treasure_place(&mut rng, &map)?;
-        // dbg!("Treasure placed");
 
         // 8. Assign one CLUE to each Island (Section 4).
         let clues: Vec<Clue> = Self::clues_generate(&mut rng, treasure, params.island_count, &map, map.corners())?;
-        // dbg!("Clues generated");
 
         let islands = Self::clues_assign(&island_fp, &clues, &mut rng, params);
         // dbg!("Clues assigned");

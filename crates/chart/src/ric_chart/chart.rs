@@ -240,13 +240,13 @@ impl RicChart {
         let candidates = Self::treasure_candidates(map);
         let treasure_cell = candidates.choose(rng);
 
-        let Some(treasure_selected) = treasure_cell else {
+        let Some(&treasure_selected) = treasure_cell else {
             return Err(GenError::CantPlace {
                 item: GenErrItem::Treasure,
             });
         };
 
-        Ok(*treasure_selected)
+        Ok(treasure_selected)
     }
 
     /// Filters and return a vector containing the possible candidates for a treasure

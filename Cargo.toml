@@ -15,6 +15,7 @@ authors = [
 description = "Rust in Case's AP Project"
 rust-version = "1.98.1"
 
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
@@ -24,10 +25,12 @@ missing_panics_doc = "deny"
 
 [workspace.dependencies]
 contractors = {
-  git = "https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git", 
+  git = "https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git",
   package = "ap-2026-common-code",
   rev = "459091e"
 }
 rand = "0.10.4"
 rand_chacha = "0.10.0"
 thiserror = "2.0.21"
+crossbeam-channel = "0.5"
+log = "0.4"

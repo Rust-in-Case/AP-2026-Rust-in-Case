@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  documentation:
+  build:
     name: Documentation
     runs-on: ubuntu-latest
     steps:

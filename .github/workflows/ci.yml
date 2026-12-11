@@ -2,6 +2,7 @@ name: Rust CI
 
 on:
   push:
+    branches: [main]
     paths: &rust_paths
       - '**.rs'
       - '**/Cargo.toml'
@@ -10,6 +11,10 @@ on:
       - '.github/actions/**'
   pull_request:
     paths: *rust_paths
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   formatting:

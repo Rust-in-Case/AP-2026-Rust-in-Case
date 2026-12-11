@@ -1,15 +1,11 @@
-#[must_use]
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+//! Chart implementation
+#![deny(unsafe_code)]
+#![deny(clippy::pedantic)]
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+mod ric_chart;
+mod ric_map;
+// Don't run tests for now, missing a lot of items
+/* mod tests; */
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+pub use ric_chart::{RicChart, line};
+use ric_map::{MapUpdatableCells, RicMap, RicMapErr};

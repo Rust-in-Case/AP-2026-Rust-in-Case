@@ -54,6 +54,10 @@ These are the project's coding principles, and here they are enforced rather tha
 
 ## FAQ
 
+### Documentation
+
+You can find the documentation [here](https://rust-in-case.github.io/AP-2026-Rust-in-Case/)
+
 ### How do i work on this project?
 
 1. Fork this repository

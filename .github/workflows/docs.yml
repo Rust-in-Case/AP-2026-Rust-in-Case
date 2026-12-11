@@ -2,6 +2,7 @@ name: Rust docs
 
 on:
   push:
+    branches: [main]
     paths: &rust_paths
       - '**.rs'
       - '.github/workflows/**'

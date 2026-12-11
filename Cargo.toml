@@ -26,7 +26,7 @@ missing_panics_doc = "deny"
 contractors = {
   git = "https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git", 
   package = "ap-2026-common-code",
-  rev = "459091e"
+  rev = "e5ff349"
 }
 rand = "0.10.4"
 rand_chacha = "0.10.0"

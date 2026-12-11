@@ -1,0 +1,67 @@
+name: Rust docs
+
+on:
+  push:
+    branches: [main]
+    paths: &rust_paths
+      - '**.rs'
+      - '.github/workflows/**'
+      - '.github/actions/**'
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-rust
+      
+      - name: Test documentation examples
+        run: cargo test --workspace --doc
+      
+      - name: Clean old docs
+        run: cargo clean --doc
+      
+      - name: Generate Rust documentation
+        run: cargo doc --workspace --no-deps
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+
+      - name: Add root redirect
+        run: |
+          cat > target/doc/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+            <meta http-equiv="refresh" content="0; url=ship/index.html">
+            <title>Rust in Case AP 2026</title>
+          </head>
+          <body>
+            <a href="ship/index.html">Open documentation</a>
+          </body>
+          </html>
+          EOF
+          rm -f target/doc/.lock
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ./target/doc
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5

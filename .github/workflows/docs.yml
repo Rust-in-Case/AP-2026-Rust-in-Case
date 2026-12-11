@@ -1,0 +1,47 @@
+name: Rust docs
+
+on:
+  push:
+    paths: &rust_paths
+      - '**.rs'
+  workflow_dispatch:
+
+jobs:
+  documentation:
+    name: Documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-rust
+      
+      - name: Test documentation examples
+        run: cargo test --workspace --doc
+      
+      - name: Clean old docs
+        run: cargo clean --doc
+      
+      - name: Generate Rust documentation
+        run: cargo doc --workspace --no-deps
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+
+      - name: Add root redirect
+        run: |
+          cat > target/doc/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+            <meta http-equiv="refresh" content="0; url=game/index.html">
+            <title>Rust in Case AP 2026</title>
+          </head>
+          <body>
+            <a href="game/index.html">Open documentation</a>
+          </body>
+          </html>
+          EOF
+          rm -f target/doc/.lock
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ./target/doc

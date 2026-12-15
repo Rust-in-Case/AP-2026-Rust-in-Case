@@ -7,5 +7,5 @@ mod ric_map;
 // Don't run tests for now, missing a lot of items
 /* mod tests; */
 
-pub use ric_chart::{RicChart, line};
+pub use ric_chart::{RicChart /* line */};
 use ric_map::{MapUpdatableCells, RicMap, RicMapErr};

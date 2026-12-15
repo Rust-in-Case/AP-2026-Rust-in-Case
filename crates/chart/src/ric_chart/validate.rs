@@ -9,34 +9,38 @@ use contractors::wind::wind_at;
 /// Action-specific validation methods for a [`Chart`].
 ///
 /// Implementations guarantee that each method inspects chart state without mutating it
-/// and returns `Ok(())` only when the action is legal, or a
+/// and returns the matching [`ValidatedAction`] only when the action is legal, or a
 /// descriptive [`Rejection`] otherwise.
+///
+/// Every method that takes a ship first checks it exists and is afloat, and rejects with
+/// [`Rejection::OutsideArchipelago`] (unknown ship) or [`Rejection::TargetHasSunk`] (sunk ship).
 pub trait RicValidate: Chart {
-    /// [`Action::Move`] validation.
+    /// [`Action::Move`](contractors::messages::messages::info_types::Action::Move) validation.
     ///
-    /// Guarantees the destination cell is within the archipelago, is not land,
-    /// the ship exists and is alive, the move is not directly against the wind,
-    /// and the destination cell is unoccupied.
+    /// Guarantees `to` is inside the archipelago, is water, is a neighbour of `ship`,
+    /// is not directly against the current wind, and holds no ship.
     ///
     /// # Errors
     ///
-    /// - [`Rejection::OutsideArchipelago`] if `to` is outside the map.
+    /// - [`Rejection::OutsideArchipelago`] if `to` is outside the map or `ship` does not exist.
     /// - [`Rejection::CellIsLand`] if `to` is land.
-    /// - [`Rejection::NoSuchShip`] if `ship` does not exist or is sunk.
+    /// - [`Rejection::TargetHasSunk`] if `ship` is sunk.
+    /// - [`Rejection::CellOccupied`] if `to` is the ship's own cell or holds another ship.
+    /// - [`Rejection::NotANeighbour`] if `to` is more than one cell away.
     /// - [`Rejection::AgainstTheWind`] if moving directly against the wind.
-    /// - [`Rejection::CellOccupied`] if `to` is occupied by `ship` or another ship.
     fn validate_move(&self, ship: ShipId, to: Cell) -> Result<Self::ValidatedAction, Rejection>;
 
-    /// [`Action::Moor`] validation.
+    /// [`Action::Moor`](contractors::messages::messages::info_types::Action::Moor) validation.
+    ///
+    /// Guarantees `ship` sits on a water cell next to `island` and the island accepts it.
     ///
     /// # Errors
     ///
-    /// - [`Rejection::OutOfRange`] if mooring is not currently permitted/in range.
-    /// - [`Rejection::IslandRefused`]
-    /// - [`Rejection::NotAdjacentToIsland`]
+    /// - [`Rejection::OutOfRange`] if `island` does not exist or `ship` is not next to it.
+    /// - [`Rejection::IslandRefused`] if the island refuses the ship or has no free berth.
     fn validate_moor(&self, ship: ShipId, island: IslandId) -> Result<Self::ValidatedAction, Rejection>;
 
-    /// [`Action::Declare`] validation.
+    /// [`Action::Declare`](contractors::messages::messages::info_types::Action::Declare) validation.
     ///
     /// Guarantees `ship` exists, is alive, and is positioned on the treasure cell.
     ///
@@ -45,39 +49,56 @@ pub trait RicValidate: Chart {
     /// - [`Rejection::OutsideArchipelago`] if `ship` is not on the treasure cell.
     fn validate_declare(&self, ship: ShipId) -> Result<Self::ValidatedAction, Rejection>;
 
-    /// [`Action::ProposeAlliance`] validation.
+    /// [`Action::ProposeAlliance`](contractors::messages::messages::info_types::Action::ProposeAlliance) validation.
     ///
-    /// Guarantees both `from` and `to` exist, are alive, and are not already allied.
+    /// Guarantees both `from` and `to` exist, are alive, and neither is in an alliance.
     ///
     /// # Errors
     ///
-    /// - [`Rejection::NoSuchShip`] if either `from` or `to` does not exist or is sunk.
-    /// - [`Rejection::AlreadyAllied`] if `from` and `to` are already allied.
+    /// - [`Rejection::AlreadyAllied`] if `from` or `to` is already allied, with its ally.
     fn validate_proposal(&self, from: ShipId, to: ShipId) -> Result<Self::ValidatedAction, Rejection>;
 
-    /// [`Action::AcceptAlliance`] validation.
+    /// [`Action::AcceptAlliance`](contractors::messages::messages::info_types::Action::AcceptAlliance) validation.
     ///
-    /// Guarantees both `from` and `to` exist, are alive, and are not already allied.
+    /// `from` is the proposer, `to` the accepting ship. Guarantees both exist, are alive,
+    /// neither is in an alliance, and `from` has a pending proposal to `to`.
     ///
     /// # Errors
     ///
-    /// - [`Rejection::NoSuchShip`] if either `from` or `to` does not exist or is sunk.
-    /// - [`Rejection::AlreadyAllied`] if `from` and `to` are already allied.
+    /// - [`Rejection::AlreadyAllied`] if `from` or `to` is already allied, with its ally.
+    /// - [`Rejection::NoSuchProposal`] if `from` never proposed to `to`.
     fn validate_alliance(&self, from: ShipId, to: ShipId) -> Result<Self::ValidatedAction, Rejection>;
 
-    /// [`Action::BreakAlliance`] validation.
-    fn validate_break(&self, ship: ShipId) -> Result<Self::ValidatedAction, Rejection>;
-
-    /// [`Action::AskClue`] validation.
+    /// [`Action::BreakAlliance`](contractors::messages::messages::info_types::Action::BreakAlliance) validation.
+    ///
+    /// Guarantees `ship` exists, is alive, and is in an alliance.
     ///
     /// # Errors
     ///
-    /// - [`Rejection::NotMoored`]
-    /// - [`Rejection::OutsideArchipelago`]
-    /// - [`Rejection::IslandRefused`]
+    /// - [`Rejection::NotAllied`] if `ship` has no ally.
+    fn validate_break(&self, ship: ShipId) -> Result<Self::ValidatedAction, Rejection>;
+
+    /// [`Action::AskClue`](contractors::messages::messages::info_types::Action::AskClue) validation.
+    ///
+    /// Guarantees `ship` exists, is alive, is moored at an existing island,
+    /// and that island still has a clue to give it.
+    ///
+    /// # Errors
+    ///
+    /// - [`Rejection::NotMoored`] if `ship` is not moored, by the chart or by the island.
+    /// - [`Rejection::OutsideArchipelago`] if the island it is moored at does not exist.
+    /// - [`Rejection::IslandRefused`] if the island has nothing more to offer `ship`.
     fn validate_askclue(&self, ship: ShipId) -> Result<Self::ValidatedAction, Rejection>;
 
-    /// [`Action::Bombard`] validation.
+    /// [`Action::Bombard`](contractors::messages::messages::info_types::Action::Bombard) validation.
+    ///
+    /// Guarantees both ships exist and are alive, `to` is within `vision_range` of `from`,
+    /// and the water cells on the [`line()`] between them pass the line-of-sight check.
+    ///
+    /// # Errors
+    ///
+    /// - [`Rejection::OutOfRange`] if `to` is farther than `vision_range`.
+    /// - [`Rejection::NotVisible`] if the line-of-sight check fails.
     fn validate_bombard(&self, from: ShipId, to: ShipId) -> Result<Self::ValidatedAction, Rejection>;
 }
 
@@ -133,9 +154,7 @@ impl RicValidate for RicChart {
             return Err(Rejection::OutOfRange);
         };
 
-        let Some(mut water_cells) = self.island_water_cells(island) else {
-            return Err(Rejection::OutOfRange);
-        };
+        let mut water_cells = self.island_water_cells(island);
 
         if water_cells.any(|c| info.position == c) {
             match island_dyn.can_moor(ship) {
@@ -231,7 +250,7 @@ impl RicValidate for RicChart {
         if line(start_pos, end_pos)
             .filter(|&c| self.map().is_water(c))
             .map(|c| c.distance(end_pos))
-            .is_sorted_by(|prev, curr| curr - prev <= 1)
+            .is_sorted_by(|prev, curr| *curr <= prev + 1)
         {
             Ok(ValidatedAction::Bombard { from, to })
         } else {
@@ -241,12 +260,12 @@ impl RicValidate for RicChart {
 }
 
 impl RicChart {
-    /// Checks wether or not a ship exists and is alive
+    /// Returns a copy of the ship's [`ShipInfo`] if it exists and is alive
     ///
     /// # Errors
     ///
-    /// - [`Rejection::OutsideArchipelago`]
-    /// - [`Rejection::TargetHasSunk`]
+    /// - [`Rejection::OutsideArchipelago`] if `ship` does not exist.
+    /// - [`Rejection::TargetHasSunk`] if `ship` is sunk.
     fn ship_exists_alive(&self, ship: ShipId) -> Result<ShipInfo, Rejection> {
         let Some(info) = self.ships.get(&ship) else {
             return Err(Rejection::OutsideArchipelago);
@@ -254,17 +273,17 @@ impl RicChart {
 
         // Ship is dead
         if info.ship_alive() {
-            Ok(*info)
+            Ok(info.clone())
         } else {
             Err(Rejection::TargetHasSunk)
         }
     }
 
-    /// Checks if a [`ShipId`] is already allied
+    /// Checks that neither `from` nor `to` is in an alliance
     ///
     /// # Errors
     ///
-    /// [`Rejection::AlreadyAllied`]
+    /// [`Rejection::AlreadyAllied`] with the ally of the first ship found in an alliance
     fn check_alliance(&self, from: ShipId, to: ShipId) -> Result<(), Rejection> {
         if let Some(&(ally_1, ally_2)) = self
             .alliances
@@ -281,12 +300,11 @@ impl RicChart {
         }
     }
 
-    /// Resolves the movement [`Direction`] toward `to` from `info`, or rejects the move
-    /// if `to` is already occupied by `ship`.
+    /// Resolves the movement [`Direction`] from `info`'s position toward `to`
     ///
     /// # Errors
     ///
-    /// [`Rejection::CellOccupied`]
+    /// [`Rejection::CellOccupied`] if `to` is the ship's own position
     fn valid_direction(info: &ShipInfo, to: Cell) -> Result<Direction, Rejection> {
         if let Some(dir) = info.direction(to) {
             Ok(dir)
@@ -298,6 +316,11 @@ impl RicChart {
 
 use std::iter;
 
+/// Cells crossed by the straight line from `start` to `end`.
+///
+/// Excludes `start`, includes `end`, and yields cells in order from `start`.
+/// When the line runs exactly along an edge, both cells touching that edge are yielded.
+/// Yields nothing if `start == end`.
 pub fn line(start: Cell, end: Cell) -> impl Iterator<Item = Cell> {
     let distance = start.distance(end);
 
@@ -342,15 +365,27 @@ fn round_cell(q: f64, r: f64) -> Cell {
     }
 }
 
+/// An action that passed [`RicValidate`] against the chart state it was checked on.
+///
+/// Only the validators build it, so holding one means the action was legal at check time.
 #[derive(Debug)]
 pub enum ValidatedAction {
+    /// `ship` sails to the neighbouring cell `to`.
     Move { ship: ShipId, to: Cell },
+    /// `ship` moors at `island`.
     Moor { ship: ShipId, island: IslandId },
+    /// `ship` asks the `island` it is moored at for a clue.
     AskClue { ship: ShipId, island: IslandId },
+    /// `from` fires at `to`.
     Bombard { from: ShipId, to: ShipId },
+    /// `from` proposes an alliance to `to`.
     ProposeAlliance { from: ShipId, to: ShipId },
+    /// `to` accepts the alliance proposed by `from`.
     AcceptAlliance { from: ShipId, to: ShipId },
+    /// `ship` leaves its alliance.
     BreakAlliance { ship: ShipId },
+    /// `ship` declares it found the treasure.
     Declare { ship: ShipId },
+    /// The ship does nothing this round.
     Hold,
 }

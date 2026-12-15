@@ -1,5 +1,5 @@
-//! Trait implementation
-use super::{IslandInfo, RicApply, RicValidate, ShipInfo, ValidatedAction};
+//! [`Chart`] implementation for [`RicChart`]
+use super::{IslandInfo, RicApply, RicValidate, RicViews, ShipInfo, ValidatedAction};
 use crate::RicMap;
 use contractors::clues::Clue;
 use contractors::conformance::{Chart, GenError};
@@ -11,32 +11,44 @@ use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 use std::collections::BTreeMap;
 
-/// Rust in Case [`Chart`]
+/// Rust in Case [`Chart`]: the full, authoritative state of one game.
+///
+/// Built only by [`Chart::generate`], so a value always has a connected sea,
+/// one ship per corner, and clues that pin down exactly one treasure cell.
 pub struct RicChart {
+    /// The archipelago
     map: RicMap,
+    /// Current round, starting at `0`
     round: Round,
-    _clues: Vec<Clue>,
+    /// The full-strength clue of each island
+    clues: Vec<Clue>,
+    /// Islands by id
     pub(super) islands: BTreeMap<IslandId, IslandInfo>,
+    /// Island each moored ship is at
     pub(super) moored: BTreeMap<ShipId, IslandId>,
+    /// Game parameters the chart was generated with
     params: Params,
+    /// The treasure cell
     pub(super) treasure: Cell,
+    /// Seed of the wind stream
     w_seed: Seed,
+    /// Ships by id, sunk ones included
     pub(super) ships: BTreeMap<ShipId, ShipInfo>,
+    /// Active alliances, one pair each
     pub(super) alliances: Vec<(ShipId, ShipId)>,
+    /// Pending proposals as `(proposer, target)`
     pub(super) proposals: Vec<(ShipId, ShipId)>,
+    /// Ship that declared the treasure, if any
     pub(super) winner: Option<ShipId>,
 }
 
 impl Chart for RicChart {
     type ValidatedAction = ValidatedAction;
 
-    /// Generate the archipelago, returns a [`GenError`] if some step fails
-    ///
     /// # Panics
     ///
-    /// # Errors
-    ///
-    /// See [`GenError`] definitions
+    /// If generation reaches clue assignment with at least one island,
+    /// while `RicChart::island_create` is unimplemented
     fn generate(seed: Seed, params: &Params) -> Result<Self, GenError> {
         // 1. Seed reproducible random generator from the generation stream (not wall clock).
         let mut rng: ChaCha8Rng = ChaCha8Rng::seed_from_u64(seed);
@@ -96,7 +108,7 @@ impl Chart for RicChart {
         Ok(Self {
             map,
             round: 0,
-            _clues: clues,
+            clues,
             params: *params,
             islands,
             moored: BTreeMap::new(),
@@ -109,11 +121,6 @@ impl Chart for RicChart {
         })
     }
 
-    /// Decide whether an action is legal. The only way to obtain a `ValidatedAction`.
-    ///
-    /// # Errors
-    ///
-    /// See [`Rejection`] definitions
     fn validate(&self, ship: ShipId, action: &Action) -> Result<Self::ValidatedAction, Rejection> {
         if !self.ships.contains_key(&ship) {
             return Err(Rejection::OutsideArchipelago);
@@ -133,7 +140,6 @@ impl Chart for RicChart {
         }
     }
 
-    /// Apply an already validated action. Cannot fail.
     fn apply(&mut self, action: Self::ValidatedAction) {
         match action {
             ValidatedAction::Move { ship, to } => self.apply_move(ship, to),
@@ -148,23 +154,22 @@ impl Chart for RicChart {
         }
     }
 
-    /// End of round: the round number advances and the Islands take their turn.
+    /// # Panics
+    ///
+    /// Always: not implemented yet
     fn advance_round(&mut self) -> Vec<Report> {
         self.round += 1;
         todo!()
     }
 
-    /// What a Ship is permitted to see.
-    fn view_for(&self, _ship: ShipId) -> Option<ShipView> {
-        todo!()
+    fn view_for(&self, ship: ShipId) -> Option<ShipView> {
+        Self::view_ship(self, ship)
     }
 
-    /// What a spectator sees: everything.
     fn spectator_view(&self) -> SpectatorView {
-        todo!()
+        Self::view_spectator(self)
     }
 
-    /// Outcome of the game
     fn outcome(&self) -> Option<Outcome> {
         if let Some(winner) = self.winner {
             Some(Outcome::Declared {
@@ -173,40 +178,46 @@ impl Chart for RicChart {
             })
         } else if self.round == self.params.round_cap {
             Some(Outcome::RoundCap { ranking: self.rank() })
-        } else {
+        } else if self.ships.iter().all(|(_, info)| !info.ship_alive()) {
             Some(Outcome::AllSunk { ranking: self.rank() })
+        } else {
+            None
         }
     }
 
-    /// Parameters passed at [`Chart::generate()`]
     fn params(&self) -> Params {
         self.params
     }
 
-    /// The [`Chart`] [`Map`]
     fn map(&self) -> &impl Map {
         &self.map
     }
 
-    /// The weather [`Seed`]
     fn weather_seed(&self) -> Seed {
         self.w_seed
     }
 
-    /// The current [`Round`]
     fn round(&self) -> Round {
         self.round
     }
 
     fn is_sunken(&self, ship_id: ShipId) -> bool {
         if let Some(ship) = self.ships.get(&ship_id) {
-            ship.ship_alive()
+            !ship.ship_alive()
         } else {
             true
         }
     }
 
-    fn learn(&mut self, _to: ShipId, _clues: &[Clue]) {
-        todo!()
+    fn learn(&mut self, to: ShipId, clues: &[Clue]) {
+        let Some(info) = self.ships.get_mut(&to) else {
+            return;
+        };
+
+        for clue in clues {
+            let full = self.clues.contains(clue);
+
+            info.clue_learn(*clue, full);
+        }
     }
 }

@@ -178,8 +178,10 @@ impl Chart for RicChart {
             })
         } else if self.round == self.params.round_cap {
             Some(Outcome::RoundCap { ranking: self.rank() })
-        } else {
+        } else if self.ships.iter().all(|(_, info)| !info.ship_alive()) {
             Some(Outcome::AllSunk { ranking: self.rank() })
+        } else {
+            None
         }
     }
 

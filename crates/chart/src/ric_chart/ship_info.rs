@@ -1,7 +1,6 @@
 use contractors::clues::Clue;
 use contractors::geometry::{Cell, Direction};
 use contractors::shared::Round;
-use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
 /// Chart-side state of one ship.
@@ -103,16 +102,5 @@ impl ShipInfo {
     /// Round the ship sank in, or `None` if afloat
     pub fn sunken(&self) -> Option<u32> {
         self.sunken
-    }
-}
-
-impl PartialOrd for ShipInfo {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        let order = self.full_clues.cmp(&other.full_clues);
-
-        match order {
-            Ordering::Equal => Some(self.clues.len().cmp(&other.clues.len())),
-            _ => Some(order),
-        }
     }
 }

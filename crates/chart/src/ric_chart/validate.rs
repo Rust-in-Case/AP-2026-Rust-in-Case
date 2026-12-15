@@ -154,9 +154,7 @@ impl RicValidate for RicChart {
             return Err(Rejection::OutOfRange);
         };
 
-        let Some(mut water_cells) = self.island_water_cells(island) else {
-            return Err(Rejection::OutOfRange);
-        };
+        let mut water_cells = self.island_water_cells(island);
 
         if water_cells.any(|c| info.position == c) {
             match island_dyn.can_moor(ship) {

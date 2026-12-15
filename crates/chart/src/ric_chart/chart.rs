@@ -6,7 +6,7 @@ use contractors::conformance::{GenErrItem, GenError};
 use contractors::geometry::{Cell, Map, Terrain};
 use contractors::islandtrait::island::Island;
 use contractors::messages::messages::info_types::ShipStanding;
-use contractors::shared::{IslandId, Params, Seed, ShipId};
+use contractors::shared::{IslandId, Params, Round, Seed, ShipId};
 use rand::seq::IndexedRandom;
 use rand::{Rng, RngExt};
 use std::cmp::Ordering;
@@ -537,13 +537,23 @@ impl RicChart {
     ///
     /// If the chart does not hold exactly 6 ships
     pub(super) fn rank(&self) -> [ShipStanding; 6] {
-        let ships: Vec<ShipStanding> = self
+        // Needed to order the ships
+        let ships: BTreeSet<Ranking> = self
             .ships
             .iter()
-            .map(|(id, info)| ShipStanding {
+            .map(|(id, info)| Ranking {
                 ship: *id,
                 full_clues: info.full_clues(),
                 sunk_round: info.sunken(),
+            })
+            .collect();
+
+        let ships: Vec<ShipStanding> = ships
+            .iter()
+            .map(|rnk| ShipStanding {
+                ship: rnk.ship,
+                full_clues: rnk.full_clues,
+                sunk_round: rnk.sunk_round,
             })
             .collect();
 
@@ -560,5 +570,29 @@ impl RicChart {
         }
 
         ships
+    }
+}
+
+#[derive(PartialEq, Eq)]
+struct Ranking {
+    ship: ShipId,
+    full_clues: u8,
+    sunk_round: Option<Round>,
+}
+
+impl Ord for Ranking {
+    fn cmp(&self, other: &Self) -> Ordering {
+        let order = self.full_clues.cmp(&other.full_clues);
+
+        match order {
+            Ordering::Equal => self.ship.cmp(&other.ship),
+            _ => order,
+        }
+    }
+}
+
+impl PartialOrd for Ranking {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
     }
 }

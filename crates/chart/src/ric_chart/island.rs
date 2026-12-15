@@ -3,6 +3,7 @@ use contractors::conformance::Chart;
 use contractors::geometry::{Cell, Map};
 use contractors::islandtrait::island::Island;
 use contractors::shared::IslandId;
+use std::collections::HashSet;
 
 /// Island lookups on a [`Chart`]
 pub trait RicIslands: Chart {
@@ -10,7 +11,7 @@ pub trait RicIslands: Chart {
     fn island_get(&self, island: IslandId) -> Option<&dyn Island>;
 
     /// Water cells touching the footprint of `island`, or `None` if it does not exist.
-    fn island_water_cells(&self, island: IslandId) -> Option<impl Iterator<Item = Cell>>;
+    fn island_water_cells(&self, island: IslandId) -> impl Iterator<Item = Cell> + '_;
 }
 
 impl RicIslands for RicChart {
@@ -22,11 +23,14 @@ impl RicIslands for RicChart {
         }
     }
 
-    fn island_water_cells(&self, island: IslandId) -> Option<impl Iterator<Item = Cell>> {
-        self.islands.get(&island).map(|info| {
-            info.footprint
-                .iter()
-                .flat_map(|c| c.ring(1).filter(|n| self.map().contains(*n) && self.map().is_water(*n)))
-        })
+    fn island_water_cells(&self, island: IslandId) -> impl Iterator<Item = Cell> + '_ {
+        let mut visited = HashSet::new();
+
+        self.islands
+            .get(&island)
+            .into_iter()
+            .flat_map(|info| info.footprint.iter())
+            .flat_map(|cliff| cliff.ring(1))
+            .filter(move |n| self.map().contains(*n) && self.map().is_water(*n) && visited.insert(*n))
     }
 }

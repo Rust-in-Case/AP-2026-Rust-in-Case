@@ -254,7 +254,7 @@ impl RicChart {
 
         // Ship is dead
         if info.ship_alive() {
-            Ok(*info)
+            Ok(info.clone())
         } else {
             Err(Rejection::TargetHasSunk)
         }

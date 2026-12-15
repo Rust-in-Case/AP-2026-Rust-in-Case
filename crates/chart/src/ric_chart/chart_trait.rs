@@ -6,7 +6,7 @@ use contractors::conformance::{Chart, GenError};
 use contractors::geometry::{Cell, Map};
 use contractors::messages::messages::info_types::{Action, Outcome};
 use contractors::shared::{IslandId, Params, Round, Seed, ShipId};
-use contractors::views::{Rejection, Report, ShipView, SpectatorView};
+use contractors::views::{KeyedSource, Rejection, Report, ShipStatus, ShipView, SpectatorView};
 use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 use std::collections::BTreeMap;
@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 pub struct RicChart {
     map: RicMap,
     round: Round,
-    _clues: Vec<Clue>,
+    clues: Vec<Clue>,
     pub(super) islands: BTreeMap<IslandId, IslandInfo>,
     pub(super) moored: BTreeMap<ShipId, IslandId>,
     params: Params,
@@ -27,16 +27,31 @@ pub struct RicChart {
     pub(super) winner: Option<ShipId>,
 }
 
+/// Position of every ship of the game, `None` when hidden; iterates in ascending [`ShipId`] order.
+#[derive(Debug)]
+struct ShipPositions {
+    pos: Vec<(ShipId, Option<Cell>)>,
+}
+
+impl KeyedSource for ShipPositions {
+    type Key = ShipId;
+    type Value = Option<Cell>;
+
+    fn iter(&self) -> Box<dyn Iterator<Item = (Self::Key, &Self::Value)> + '_> {
+        Box::new(self.pos.iter().map(|(id, pos)| (*id, pos)))
+    }
+
+    fn get(&self, key: Self::Key) -> &Self::Value {
+        self.pos
+            .iter()
+            .find_map(|(id, pos)| if *id == key { Some(pos) } else { None })
+            .unwrap()
+    }
+}
+
 impl Chart for RicChart {
     type ValidatedAction = ValidatedAction;
 
-    /// Generate the archipelago, returns a [`GenError`] if some step fails
-    ///
-    /// # Panics
-    ///
-    /// # Errors
-    ///
-    /// See [`GenError`] definitions
     fn generate(seed: Seed, params: &Params) -> Result<Self, GenError> {
         // 1. Seed reproducible random generator from the generation stream (not wall clock).
         let mut rng: ChaCha8Rng = ChaCha8Rng::seed_from_u64(seed);
@@ -96,7 +111,7 @@ impl Chart for RicChart {
         Ok(Self {
             map,
             round: 0,
-            _clues: clues,
+            clues,
             params: *params,
             islands,
             moored: BTreeMap::new(),
@@ -109,11 +124,6 @@ impl Chart for RicChart {
         })
     }
 
-    /// Decide whether an action is legal. The only way to obtain a `ValidatedAction`.
-    ///
-    /// # Errors
-    ///
-    /// See [`Rejection`] definitions
     fn validate(&self, ship: ShipId, action: &Action) -> Result<Self::ValidatedAction, Rejection> {
         if !self.ships.contains_key(&ship) {
             return Err(Rejection::OutsideArchipelago);
@@ -133,7 +143,6 @@ impl Chart for RicChart {
         }
     }
 
-    /// Apply an already validated action. Cannot fail.
     fn apply(&mut self, action: Self::ValidatedAction) {
         match action {
             ValidatedAction::Move { ship, to } => self.apply_move(ship, to),
@@ -148,23 +157,66 @@ impl Chart for RicChart {
         }
     }
 
-    /// End of round: the round number advances and the Islands take their turn.
     fn advance_round(&mut self) -> Vec<Report> {
         self.round += 1;
         todo!()
     }
 
-    /// What a Ship is permitted to see.
-    fn view_for(&self, _ship: ShipId) -> Option<ShipView> {
-        todo!()
+    fn view_for(&self, ship: ShipId) -> Option<ShipView> {
+        let info = self.ships.get(&ship)?;
+        let pos = vec![(ship, Some(info.position))];
+        let positions = ShipPositions { pos };
+
+        if let Some(sunk_round) = info.sunken() {
+            return Some(ShipView {
+                ship_position: Box::new(positions),
+                ship_status: ShipStatus::Sunk {
+                    sunk_round,
+                    full_strength_clues_at_sinking: usize::from(info.full_clues()),
+                },
+            });
+        }
+
+        let mut pos = vec![(ship, Some(info.position))];
+
+        let ally = self
+            .alliances
+            .iter()
+            .find_map(|(a, b)| {
+                if a == &ship {
+                    Some(*b)
+                } else if b == &ship {
+                    Some(*a)
+                } else {
+                    None
+                }
+            })
+            .and_then(|ally_id| {
+                let ally_info = self.ships.get(&ally_id)?;
+                if ally_info.ship_alive() {
+                    pos.push((ally_id, Some(ally_info.position)));
+                }
+                Some(ally_id)
+            });
+
+        let positions = ShipPositions { pos };
+
+        Some(ShipView {
+            ship_position: Box::new(positions),
+            ship_status: ShipStatus::Afloat {
+                position: info.position,
+                hull: info.hull(),
+                moored: self.moored.contains_key(&ship),
+                ally,
+                owned_clues: info.clues(),
+            },
+        })
     }
 
-    /// What a spectator sees: everything.
     fn spectator_view(&self) -> SpectatorView {
         todo!()
     }
 
-    /// Outcome of the game
     fn outcome(&self) -> Option<Outcome> {
         if let Some(winner) = self.winner {
             Some(Outcome::Declared {
@@ -178,35 +230,39 @@ impl Chart for RicChart {
         }
     }
 
-    /// Parameters passed at [`Chart::generate()`]
     fn params(&self) -> Params {
         self.params
     }
 
-    /// The [`Chart`] [`Map`]
     fn map(&self) -> &impl Map {
         &self.map
     }
 
-    /// The weather [`Seed`]
     fn weather_seed(&self) -> Seed {
         self.w_seed
     }
 
-    /// The current [`Round`]
     fn round(&self) -> Round {
         self.round
     }
 
     fn is_sunken(&self, ship_id: ShipId) -> bool {
         if let Some(ship) = self.ships.get(&ship_id) {
-            ship.ship_alive()
+            !ship.ship_alive()
         } else {
             true
         }
     }
 
-    fn learn(&mut self, _to: ShipId, _clues: &[Clue]) {
-        todo!()
+    fn learn(&mut self, to: ShipId, clues: &[Clue]) {
+        let Some(info) = self.ships.get_mut(&to) else {
+            return;
+        };
+
+        for clue in clues {
+            let full = self.clues.contains(clue);
+
+            info.clue_learn(*clue, full);
+        }
     }
 }

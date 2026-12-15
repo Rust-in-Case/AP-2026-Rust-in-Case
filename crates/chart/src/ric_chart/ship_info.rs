@@ -1,12 +1,15 @@
+use contractors::clues::Clue;
 use contractors::geometry::{Cell, Direction};
 use contractors::shared::Round;
+use std::cmp::Ordering;
+use std::collections::BTreeSet;
 
 /// Ship information, used in the
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ShipInfo {
     hull: u32,
     pub(super) position: Cell,
-    clues: u16,
+    clues: BTreeSet<Clue>,
     full_clues: u8,
     sunken: Option<Round>,
 }
@@ -17,7 +20,7 @@ impl ShipInfo {
         Self {
             hull,
             position,
-            clues: 0,
+            clues: BTreeSet::new(),
             full_clues: 0,
             sunken: None,
         }
@@ -69,6 +72,23 @@ impl ShipInfo {
         })
     }
 
+    /// Remaining hull points; `0` means the ship has sunk
+    pub fn hull(&self) -> u32 {
+        self.hull
+    }
+
+    pub fn clue_learn(&mut self, clue: Clue, full: bool) {
+        self.clues.insert(clue);
+
+        if full {
+            self.full_clues += 1;
+        }
+    }
+
+    pub fn clues(&self) -> BTreeSet<Clue> {
+        self.clues.clone()
+    }
+
     pub fn full_clues(&self) -> u8 {
         self.full_clues
     }
@@ -80,6 +100,11 @@ impl ShipInfo {
 
 impl PartialOrd for ShipInfo {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.full_clues.cmp(&other.full_clues))
+        let order = self.full_clues.cmp(&other.full_clues);
+
+        match order {
+            Ordering::Equal => Some(self.clues.len().cmp(&other.clues.len())),
+            _ => Some(order),
+        }
     }
 }

@@ -4,10 +4,16 @@ use contractors::conformance::Chart;
 use contractors::shared::ShipId;
 use contractors::views::{ShipStatus, ShipView, SpectatorView};
 
+/// Builds the views a [`Chart`] hands to ships and spectators
 pub trait RicViews: Chart {
-    /// Facade for [`Chart::view_for`]
+    /// Backs [`Chart::view_for`].
+    ///
+    /// `None` if `ship` does not exist. A sunk ship sees only its own position and its
+    /// sinking stats; an afloat ship also sees its living ally.
     fn view_ship(&self, ship: ShipId) -> Option<ShipView>;
-    /// Facade for [`Chart::spectator_view`]
+    /// Backs [`Chart::spectator_view`].
+    ///
+    /// Holds the [`RicViews::view_ship`] of every ship. Positions and events are empty for now.
     fn view_spectator(&self) -> SpectatorView;
 }
 
@@ -53,7 +59,8 @@ impl RicViews for RicChart {
 }
 
 impl RicChart {
-    /// Returns a list of ship positions and their allies
+    /// Position of `ship`, followed by its ally's if both are afloat.
+    /// Empty if `ship` does not exist.
     fn ship_positions(&self, ship: ShipId) -> ShipPositions {
         let Some(info) = self.ships.get(&ship) else {
             return ShipPositions::new();

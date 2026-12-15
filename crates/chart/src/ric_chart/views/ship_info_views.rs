@@ -3,19 +3,19 @@ use contractors::views::{KeyedSource, ShipView};
 
 type VecShipViews = Vec<(ShipId, Option<ShipView>)>;
 
-/// Return type of [`ShipInfo<ShipView>`]
+/// The [`ShipView`] of each ship, as a [`KeyedSource`]
 #[derive(Debug)]
 pub struct ShipInfoViews {
     views: VecShipViews,
 }
 
 impl ShipInfoViews {
-    /// Generates a [`ShipInfoViews`] from a set of [`VecShipViews`]
+    /// Wraps `views` as is
     pub fn from(views: VecShipViews) -> Self {
         Self { views }
     }
 
-    /// Returns the views
+    /// The wrapped views, in insertion order
     #[allow(unused)]
     pub fn views(&self) -> &VecShipViews {
         &self.views
@@ -34,6 +34,6 @@ impl KeyedSource for ShipInfoViews {
         self.views
             .iter()
             .find_map(|(id, view)| if *id == key { Some(view) } else { None })
-            .unwrap()
+            .unwrap_or(&None)
     }
 }

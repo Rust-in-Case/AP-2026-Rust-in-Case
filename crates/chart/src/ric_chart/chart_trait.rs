@@ -1,4 +1,4 @@
-//! Trait implementation
+//! [`Chart`] implementation for [`RicChart`]
 use super::{IslandInfo, RicApply, RicValidate, RicViews, ShipInfo, ValidatedAction};
 use crate::RicMap;
 use contractors::clues::Clue;
@@ -11,25 +11,44 @@ use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 use std::collections::BTreeMap;
 
-/// Rust in Case [`Chart`]
+/// Rust in Case [`Chart`]: the full, authoritative state of one game.
+///
+/// Built only by [`Chart::generate`], so a value always has a connected sea,
+/// one ship per corner, and clues that pin down exactly one treasure cell.
 pub struct RicChart {
+    /// The archipelago
     map: RicMap,
+    /// Current round, starting at `0`
     round: Round,
+    /// The full-strength clue of each island
     clues: Vec<Clue>,
+    /// Islands by id
     pub(super) islands: BTreeMap<IslandId, IslandInfo>,
+    /// Island each moored ship is at
     pub(super) moored: BTreeMap<ShipId, IslandId>,
+    /// Game parameters the chart was generated with
     params: Params,
+    /// The treasure cell
     pub(super) treasure: Cell,
+    /// Seed of the wind stream
     w_seed: Seed,
+    /// Ships by id, sunk ones included
     pub(super) ships: BTreeMap<ShipId, ShipInfo>,
+    /// Active alliances, one pair each
     pub(super) alliances: Vec<(ShipId, ShipId)>,
+    /// Pending proposals as `(proposer, target)`
     pub(super) proposals: Vec<(ShipId, ShipId)>,
+    /// Ship that declared the treasure, if any
     pub(super) winner: Option<ShipId>,
 }
 
 impl Chart for RicChart {
     type ValidatedAction = ValidatedAction;
 
+    /// # Panics
+    ///
+    /// If generation reaches clue assignment with at least one island,
+    /// while `RicChart::island_create` is unimplemented
     fn generate(seed: Seed, params: &Params) -> Result<Self, GenError> {
         // 1. Seed reproducible random generator from the generation stream (not wall clock).
         let mut rng: ChaCha8Rng = ChaCha8Rng::seed_from_u64(seed);
@@ -135,6 +154,9 @@ impl Chart for RicChart {
         }
     }
 
+    /// # Panics
+    ///
+    /// Always: not implemented yet
     fn advance_round(&mut self) -> Vec<Report> {
         self.round += 1;
         todo!()

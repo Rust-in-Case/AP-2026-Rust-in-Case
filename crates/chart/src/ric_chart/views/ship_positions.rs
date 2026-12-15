@@ -4,24 +4,24 @@ use contractors::views::KeyedSource;
 
 type VecShipPositions = Vec<(ShipId, Option<Cell>)>;
 
-/// Position of ship of the game. Return type of [`ShipInfo<Cell>`]
+/// Ship positions, as a [`KeyedSource`]
 #[derive(Debug)]
 pub struct ShipPositions {
     pos: VecShipPositions,
 }
 
 impl ShipPositions {
-    /// Generates an empty [`ShipPositions`]
+    /// No positions
     pub fn new() -> Self {
         Self { pos: vec![] }
     }
 
-    /// Generates a [`ShipPositions`] from a set of [`VecShipPositions`]
+    /// Wraps `pos` as is
     pub fn from(pos: VecShipPositions) -> Self {
         Self { pos }
     }
 
-    /// Returns the positions of Ships
+    /// The wrapped positions, in insertion order
     pub fn pos(&self) -> &VecShipPositions {
         &self.pos
     }
@@ -39,6 +39,6 @@ impl KeyedSource for ShipPositions {
         self.pos
             .iter()
             .find_map(|(id, pos)| if *id == key { Some(pos) } else { None })
-            .unwrap()
+            .unwrap_or(&None)
     }
 }

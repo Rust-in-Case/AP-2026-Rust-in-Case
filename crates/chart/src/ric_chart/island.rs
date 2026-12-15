@@ -4,9 +4,12 @@ use contractors::geometry::{Cell, Map};
 use contractors::islandtrait::island::Island;
 use contractors::shared::IslandId;
 
+/// Island lookups on a [`Chart`]
 pub trait RicIslands: Chart {
+    /// The island with id `island`, or `None` if it does not exist
     fn island_get(&self, island: IslandId) -> Option<&dyn Island>;
 
+    /// Water cells touching the footprint of `island`, or `None` if it does not exist.
     fn island_water_cells(&self, island: IslandId) -> Option<impl Iterator<Item = Cell>>;
 }
 

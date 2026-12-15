@@ -4,7 +4,9 @@ use contractors::shared::Round;
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
-/// Ship information, used in the
+/// Chart-side state of one ship.
+///
+/// Ordered by full-strength clues, then by total clues learnt.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShipInfo {
     hull: u32,
@@ -15,7 +17,7 @@ pub struct ShipInfo {
 }
 
 impl ShipInfo {
-    /// Creates a new [`ShipInfo`]
+    /// Afloat ship at `position` with `hull` points and no clues
     pub fn new(hull: u32, position: Cell) -> Self {
         Self {
             hull,
@@ -26,12 +28,13 @@ impl ShipInfo {
         }
     }
 
-    /// Check if a ship is still alive (from [`ShipInfo`])
+    /// Whether the hull is above `0`
     pub fn ship_alive(&self) -> bool {
         self.hull > 0
     }
 
-    /// Damages a ship by some amount
+    /// Removes `amount` hull points, stopping at `0`.
+    /// Records `round` as the sinking round when the hull reaches `0`.
     pub fn damage(&mut self, amount: u32, round: Round) {
         self.hull = self.hull.saturating_sub(amount);
 
@@ -77,6 +80,8 @@ impl ShipInfo {
         self.hull
     }
 
+    /// Adds `clue` to the known clues. Counts it as full strength if `full`,
+    /// even when the clue was already known.
     pub fn clue_learn(&mut self, clue: Clue, full: bool) {
         self.clues.insert(clue);
 
@@ -85,14 +90,17 @@ impl ShipInfo {
         }
     }
 
+    /// Copy of the clues the ship knows
     pub fn clues(&self) -> BTreeSet<Clue> {
         self.clues.clone()
     }
 
+    /// Number of full-strength clues learnt
     pub fn full_clues(&self) -> u8 {
         self.full_clues
     }
 
+    /// Round the ship sank in, or `None` if afloat
     pub fn sunken(&self) -> Option<u32> {
         self.sunken
     }

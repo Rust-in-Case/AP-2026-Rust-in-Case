@@ -13,11 +13,15 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 impl RicChart {
-    /// Place `param.cliff_count` [`Terrain::Cliff`]
+    /// Places `islands` [`Terrain::Island`] footprints of one or two cells each, away from corners
+    /// and their neighbours, with no other land around them.
+    ///
+    /// Returns each new [`IslandId`] with its footprint cells. Ids are unique.
     ///
     /// # Errors
     ///
-    /// Returns [`GenError::CantPlace { item: GenErrorItem::Cliff }`] if cannot place any cliff after n-`retries`
+    /// [`GenError::CantPlace`] with [`GenErrItem::Island`] if a picked cell has land around it
+    /// or no clear cell is left.
     pub(super) fn island_place<R: Rng + ?Sized, M: Map + MapUpdatableCells>(
         rng: &mut R,
         map: &mut M,
@@ -105,7 +109,7 @@ impl RicChart {
         Ok(island_ids)
     }
 
-    /// Check for possible [`Island`] footprint candidate
+    /// Whether `candidate` has no land around it, ignoring cells outside the map and in `excluded`
     pub(super) fn island_filter(candidate: Cell, map: &impl Map, excluded: &[Cell]) -> bool {
         candidate
             .ring(1)
@@ -113,11 +117,12 @@ impl RicChart {
             .all(|c| !map.is_land(c))
     }
 
-    /// Place `param.cliff_count` [`Terrain::Cliff`]
+    /// Places `cliffs` [`Terrain::Cliff`] on clear cells with no land around them,
+    /// away from corners and their neighbours
     ///
     /// # Errors
     ///
-    /// Returns [`GenError::CantPlace { item: GenErrorItem::Cliff }`] if cannot place any cliff after n-`retries`
+    /// [`GenError::CantPlace`] with [`GenErrItem::Cliff`] if a cliff cannot be placed within `retries` picks
     pub(super) fn cliff_place<'a, R: Rng, M: Map + MapUpdatableCells>(
         rng: &mut R,
         map: &'a mut M,
@@ -162,11 +167,11 @@ impl RicChart {
         Ok(map)
     }
 
-    /// Place `param.rock_count` [`Terrain::Rock`]
+    /// Places `rocks` [`Terrain::Rock`] on clear cells away from corners and their neighbours
     ///
     /// # Errors
     ///
-    /// Returns [`GenError::CantPlace { item: GenErrorItem::Rock }`] if cannot place any rock after n-`retries`
+    /// [`GenError::CantPlace`] with [`GenErrItem::Rock`] if no clear cell is left or `retries` is `0`
     pub(super) fn rock_place<'a, R: Rng, M: Map + MapUpdatableCells>(
         rng: &mut R,
         map: &'a mut M,
@@ -203,7 +208,8 @@ impl RicChart {
         Ok(map)
     }
 
-    /// Checks wether water is connected
+    /// Whether every water cell is reachable from every other one through water.
+    /// `true` for a map with no water.
     pub(super) fn water_connected<M: Map>(map: &M) -> bool {
         let total = map.water_cells().count();
         if total == 0 {
@@ -231,11 +237,11 @@ impl RicChart {
         visited.len() == total
     }
 
-    /// Finds a cell for the treasure
+    /// Picks a random cell among [`Self::treasure_candidates`] for the treasure
     ///
     /// # Errors
     ///
-    /// Returns [`GenError::CantPlace { item: GenErrorItem::Treasure }`] if a cell cannot be found
+    /// [`GenError::CantPlace`] with [`GenErrItem::Treasure`] if there is no candidate
     pub(super) fn treasure_place<R: Rng, M: Map>(rng: &mut R, map: &M) -> Result<Cell, GenError> {
         let candidates = Self::treasure_candidates(map);
         let treasure_cell = candidates.choose(rng);
@@ -249,7 +255,8 @@ impl RicChart {
         Ok(treasure_selected)
     }
 
-    /// Filters and return a vector containing the possible candidates for a treasure
+    /// Water cells that can hold the treasure: not a rock, not a corner or next to one,
+    /// and with no land around them
     pub(super) fn treasure_candidates<M: Map>(map: &M) -> Vec<Cell> {
         let corners = map.corners();
         let mut excluded = BTreeSet::new();
@@ -274,11 +281,14 @@ impl RicChart {
             .collect()
     }
 
-    /// Generates and assign a [`Clue`] to an [`Island`]
+    /// Generates one true [`Clue`] per island.
+    ///
+    /// Every clue holds for `treasure` and rules out at least `1 / islands`
+    /// of the treasure candidates.
     ///
     /// # Errors
     ///
-    /// [`GenError::Unsolvable`] if an [`Island`] cannot have a [`Clues`]
+    /// [`GenError::Unsolvable`] if 100 picks in a row fail to give a useful clue
     pub(super) fn clues_generate<R: Rng, M: Map>(
         rng: &mut R,
         treasure: Cell,
@@ -314,7 +324,7 @@ impl RicChart {
         }
     }
 
-    /// Generate a true [`Clue`]
+    /// Generates a random [`Clue`] that holds for `treasure`
     fn clue_single_gen<R: Rng>(rng: &mut R, corners: [Cell; 6], treasure: Cell, radius: i32) -> Clue {
         let clue_type: u8 = rng.random_range(0..=3);
 
@@ -395,7 +405,8 @@ impl RicChart {
         }
     }
 
-    /// Calculates how much a [`Clue`] eliminates
+    /// Share of `candidates` that `clue` rules out, from `0.0` to `1.0`.
+    /// `NaN` if `candidates` is empty.
     #[allow(clippy::cast_precision_loss)]
     #[must_use]
     fn clue_eliminates(clue: &Clue, candidates: &[Cell]) -> f64 {
@@ -418,11 +429,11 @@ impl RicChart {
         }
     }
 
-    /// Checks wether game is solvable
+    /// Checks that all `clues` together leave `treasure` as the only treasure candidate
     ///
     /// # Errors
     ///
-    /// [`GenError::Unsolvable`] if the game is unsolvable
+    /// [`GenError::Unsolvable`] if `clues` is empty or does not narrow the candidates down to `treasure`
     pub(super) fn solvable<M: Map>(map: &M, clues: &[Clue], treasure: Cell) -> Result<(), GenError> {
         if clues.is_empty() {
             return Err(GenError::Unsolvable);
@@ -438,7 +449,12 @@ impl RicChart {
         }
     }
 
-    /// Assigns a [`Clue`] to an [`Island`]
+    /// Builds an [`IslandInfo`] for each island, pairing islands and `clues` in order.
+    /// Extra islands or clues are dropped.
+    ///
+    /// # Panics
+    ///
+    /// If any island gets a clue, while [`Self::island_create`] is unimplemented
     #[must_use]
     pub(super) fn clues_assign<R: Rng>(
         island_ids: &BTreeMap<IslandId, Vec<Cell>>,
@@ -461,17 +477,17 @@ impl RicChart {
         /* islands */
     }
 
-    /// Empty [`RicMap`], used to recover invalid `map_generate`
+    /// Empty [`RicMap`], used when [`Self::map_generate`] fails
     #[must_use]
     pub(super) fn empty_map() -> RicMap {
         RicMap::empty()
     }
 
-    /// Generates a new [`RicMap`]
+    /// Generates a hexagonal [`RicMap`] of `radius`, all [`Terrain::Clear`]
     ///
     /// # Errors
     ///
-    /// see [`RicMap::init`]
+    /// [`RicMapErr::InvalidRadius`] if `radius` is out of bounds, or any error of [`RicMap::init`]
     pub(super) fn map_generate(radius: u32) -> Result<RicMap, RicMapErr> {
         let cells: BTreeMap<Cell, Terrain> = Self::cells_generate(radius)?;
         let map = RicMap::init(radius, cells)?;
@@ -479,11 +495,11 @@ impl RicChart {
         Ok(map)
     }
 
-    /// Generate a `BTreeMap<Cell,Terrain>` cells
+    /// Every cell of a hexagon of `radius`, all [`Terrain::Clear`]
     ///
     /// # Errors
     ///
-    /// [`RicMap::InvalidRadius`] if the `radius` exceeds the bounds
+    /// [`RicMapErr::InvalidRadius`] if `radius` is out of bounds
     fn cells_generate(radius: u32) -> Result<BTreeMap<Cell, Terrain>, RicMapErr> {
         if !RicMap::radius_bound(radius) {
             return Err(RicMapErr::InvalidRadius);
@@ -507,15 +523,19 @@ impl RicChart {
     }
 
     /// Creates an [`Island`]
+    ///
+    /// # Panics
+    ///
+    /// Always: not implemented yet
     fn island_create(_island_id: IslandId, _clue: Clue, _seed: Seed, _params: Params) -> Box<dyn Island> {
         todo!()
     }
 
-    /// Ranking of the sips
+    /// Standing of every ship, in [`ShipId`] order
     ///
     /// # Panics
     ///
-    /// If somehow there are more than 6 ships
+    /// If the chart does not hold exactly 6 ships
     pub(super) fn rank(&self) -> [ShipStanding; 6] {
         let ships: Vec<ShipStanding> = self
             .ships
@@ -530,7 +550,7 @@ impl RicChart {
         ships.try_into().expect("Expected exactly 6 ships standing")
     }
 
-    /// Places the ships in the corners
+    /// One afloat ship per map corner, with `hull` points, ids `0` to `5` in corner order
     #[allow(clippy::cast_possible_truncation)]
     pub(super) fn ships_place<M: Map>(map: &M, hull: u32) -> BTreeMap<ShipId, ShipInfo> {
         let mut ships = BTreeMap::new();

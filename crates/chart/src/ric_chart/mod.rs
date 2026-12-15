@@ -5,6 +5,7 @@ mod island;
 mod island_info;
 mod ship_info;
 mod validate;
+mod views;
 
 use apply::RicApply;
 pub use chart_trait::RicChart;
@@ -13,3 +14,4 @@ use island_info::IslandInfo;
 use ship_info::ShipInfo;
 pub use validate::line;
 use validate::{RicValidate, ValidatedAction};
+use views::RicViews;

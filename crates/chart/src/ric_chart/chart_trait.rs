@@ -1,12 +1,12 @@
 //! Trait implementation
-use super::{IslandInfo, RicApply, RicValidate, ShipInfo, ValidatedAction};
+use super::{IslandInfo, RicApply, RicValidate, RicViews, ShipInfo, ValidatedAction};
 use crate::RicMap;
 use contractors::clues::Clue;
 use contractors::conformance::{Chart, GenError};
 use contractors::geometry::{Cell, Map};
 use contractors::messages::messages::info_types::{Action, Outcome};
 use contractors::shared::{IslandId, Params, Round, Seed, ShipId};
-use contractors::views::{KeyedSource, Rejection, Report, ShipStatus, ShipView, SpectatorView};
+use contractors::views::{Rejection, Report, ShipView, SpectatorView};
 use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 use std::collections::BTreeMap;
@@ -25,28 +25,6 @@ pub struct RicChart {
     pub(super) alliances: Vec<(ShipId, ShipId)>,
     pub(super) proposals: Vec<(ShipId, ShipId)>,
     pub(super) winner: Option<ShipId>,
-}
-
-/// Position of every ship of the game, `None` when hidden; iterates in ascending [`ShipId`] order.
-#[derive(Debug)]
-struct ShipPositions {
-    pos: Vec<(ShipId, Option<Cell>)>,
-}
-
-impl KeyedSource for ShipPositions {
-    type Key = ShipId;
-    type Value = Option<Cell>;
-
-    fn iter(&self) -> Box<dyn Iterator<Item = (Self::Key, &Self::Value)> + '_> {
-        Box::new(self.pos.iter().map(|(id, pos)| (*id, pos)))
-    }
-
-    fn get(&self, key: Self::Key) -> &Self::Value {
-        self.pos
-            .iter()
-            .find_map(|(id, pos)| if *id == key { Some(pos) } else { None })
-            .unwrap()
-    }
 }
 
 impl Chart for RicChart {
@@ -163,58 +141,11 @@ impl Chart for RicChart {
     }
 
     fn view_for(&self, ship: ShipId) -> Option<ShipView> {
-        let info = self.ships.get(&ship)?;
-        let pos = vec![(ship, Some(info.position))];
-        let positions = ShipPositions { pos };
-
-        if let Some(sunk_round) = info.sunken() {
-            return Some(ShipView {
-                ship_position: Box::new(positions),
-                ship_status: ShipStatus::Sunk {
-                    sunk_round,
-                    full_strength_clues_at_sinking: usize::from(info.full_clues()),
-                },
-            });
-        }
-
-        let mut pos = vec![(ship, Some(info.position))];
-
-        let ally = self
-            .alliances
-            .iter()
-            .find_map(|(a, b)| {
-                if a == &ship {
-                    Some(*b)
-                } else if b == &ship {
-                    Some(*a)
-                } else {
-                    None
-                }
-            })
-            .and_then(|ally_id| {
-                let ally_info = self.ships.get(&ally_id)?;
-                if ally_info.ship_alive() {
-                    pos.push((ally_id, Some(ally_info.position)));
-                }
-                Some(ally_id)
-            });
-
-        let positions = ShipPositions { pos };
-
-        Some(ShipView {
-            ship_position: Box::new(positions),
-            ship_status: ShipStatus::Afloat {
-                position: info.position,
-                hull: info.hull(),
-                moored: self.moored.contains_key(&ship),
-                ally,
-                owned_clues: info.clues(),
-            },
-        })
+        Self::view_ship(self, ship)
     }
 
     fn spectator_view(&self) -> SpectatorView {
-        todo!()
+        Self::view_spectator(self)
     }
 
     fn outcome(&self) -> Option<Outcome> {

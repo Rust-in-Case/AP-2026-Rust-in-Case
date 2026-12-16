@@ -1,5 +1,5 @@
-mod generate_trait;
+mod chart_generator;
 mod island_info;
 
-pub use generate_trait::RicGenerate;
+pub use chart_generator::ChartGenerator;
 pub use island_info::IslandInfo;

@@ -1,5 +1,5 @@
 //! [`Chart`] implementation for [`RicChart`]
-use super::{IslandInfo, RicApply, RicValidate, RicViews, ShipInfo, ValidatedAction};
+use super::{IslandInfo, RicApply, RicGenerate, RicOutcome, RicValidate, RicViews, ShipInfo, ValidatedAction};
 use crate::RicMap;
 use crate::contractors::{
     Action, Cell, Chart, Clue, GenError, IslandId, Map, Outcome, Params, Rejection, Report, Round, Seed, ShipId,
@@ -169,18 +169,7 @@ impl Chart for RicChart {
     }
 
     fn outcome(&self) -> Option<Outcome> {
-        if let Some(winner) = self.winner {
-            Some(Outcome::Declared {
-                winner,
-                treasure: self.treasure,
-            })
-        } else if self.round == self.params.round_cap {
-            Some(Outcome::RoundCap { ranking: self.rank() })
-        } else if self.ships.iter().all(|(_, info)| !info.ship_alive()) {
-            Some(Outcome::AllSunk { ranking: self.rank() })
-        } else {
-            None
-        }
+        self.outcome_calc()
     }
 
     fn params(&self) -> Params {

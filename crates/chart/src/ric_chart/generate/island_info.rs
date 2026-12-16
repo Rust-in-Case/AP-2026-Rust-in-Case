@@ -3,7 +3,7 @@ use crate::contractors::{Cell, Island};
 /// An island and the cells it covers
 pub struct IslandInfo {
     /// Cells of the island, never empty when built by the chart
-    pub(super) footprint: Vec<Cell>,
+    pub footprint: Vec<Cell>,
     island: Box<dyn Island>,
 }
 

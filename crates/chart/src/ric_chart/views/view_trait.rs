@@ -1,8 +1,6 @@
 use super::{ShipInfoViews, ShipPositions};
 use crate::RicChart;
-use contractors::conformance::Chart;
-use contractors::shared::ShipId;
-use contractors::views::{ShipStatus, ShipView, SpectatorView};
+use crate::contractors::{Chart, ShipId, ShipStatus, ShipView, SpectatorView};
 
 /// Builds the views a [`Chart`] hands to ships and spectators
 pub trait RicViews: Chart {

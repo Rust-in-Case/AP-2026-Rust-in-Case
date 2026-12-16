@@ -1,10 +1,5 @@
 use super::{RicChart, RicIslands, ShipInfo};
-use contractors::conformance::Chart;
-use contractors::geometry::{Cell, Direction, Map};
-use contractors::islandtrait::island::MoorResponse;
-use contractors::shared::{IslandId, ShipId};
-use contractors::views::Rejection;
-use contractors::wind::wind_at;
+use crate::contractors::{Cell, Chart, Direction, IslandId, Map, MoorResponse, Rejection, ShipId, wind_at};
 
 /// Action-specific validation methods for a [`Chart`].
 ///

@@ -1,5 +1,4 @@
-use contractors::geometry::Cell;
-use contractors::islandtrait::island::Island;
+use crate::contractors::{Cell, Island};
 
 /// An island and the cells it covers
 pub struct IslandInfo {

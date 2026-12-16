@@ -1,6 +1,4 @@
-use contractors::geometry::Cell;
-use contractors::shared::ShipId;
-use contractors::views::KeyedSource;
+use crate::contractors::{Cell, KeyedSource, ShipId};
 
 type VecShipPositions = Vec<(ShipId, Option<Cell>)>;
 

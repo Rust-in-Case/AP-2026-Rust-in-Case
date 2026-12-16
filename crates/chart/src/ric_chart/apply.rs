@@ -1,7 +1,5 @@
 use super::RicChart;
-use contractors::conformance::Chart;
-use contractors::geometry::{Cell, Map, Terrain};
-use contractors::shared::{IslandId, ShipId};
+use crate::contractors::{Cell, Chart, IslandId, Map, ShipId, Terrain};
 
 pub trait RicApply: Chart {
     fn apply_move(&mut self, ship: ShipId, to: Cell);

@@ -1,5 +1,5 @@
 use super::{RicMap, RicMapErr};
-use contractors::geometry::{Cell, Terrain};
+use crate::contractors::{Cell, Terrain};
 use std::collections::BTreeMap;
 
 impl RicMap {

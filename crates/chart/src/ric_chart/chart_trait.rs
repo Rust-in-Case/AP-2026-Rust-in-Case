@@ -1,12 +1,10 @@
 //! [`Chart`] implementation for [`RicChart`]
 use super::{IslandInfo, RicApply, RicValidate, RicViews, ShipInfo, ValidatedAction};
 use crate::RicMap;
-use contractors::clues::Clue;
-use contractors::conformance::{Chart, GenError};
-use contractors::geometry::{Cell, Map};
-use contractors::messages::messages::info_types::{Action, Outcome};
-use contractors::shared::{IslandId, Params, Round, Seed, ShipId};
-use contractors::views::{Rejection, Report, ShipView, SpectatorView};
+use crate::contractors::{
+    Action, Cell, Chart, Clue, GenError, IslandId, Map, Outcome, Params, Rejection, Report, Round, Seed, ShipId,
+    ShipView, SpectatorView,
+};
 use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 use std::collections::BTreeMap;

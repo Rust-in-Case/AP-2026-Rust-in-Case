@@ -1,12 +1,10 @@
 use super::{RicChart, ShipInfo};
+use crate::contractors::{
+    Axis, Bound, Cell, Clue, GenErrItem, GenError, Island, IslandId, Map, Params, Round, Seed, ShipId, ShipStanding,
+    Terrain,
+};
 use crate::ric_chart::island_info::IslandInfo;
 use crate::{MapUpdatableCells, RicMap, RicMapErr};
-use contractors::clues::{Axis, Bound, Clue};
-use contractors::conformance::{GenErrItem, GenError};
-use contractors::geometry::{Cell, Map, Terrain};
-use contractors::islandtrait::island::Island;
-use contractors::messages::messages::info_types::ShipStanding;
-use contractors::shared::{IslandId, Params, Round, Seed, ShipId};
 use rand::seq::IndexedRandom;
 use rand::{Rng, RngExt};
 use std::cmp::Ordering;

@@ -1,8 +1,5 @@
 use super::RicChart;
-use contractors::conformance::Chart;
-use contractors::geometry::{Cell, Map};
-use contractors::islandtrait::island::Island;
-use contractors::shared::IslandId;
+use crate::contractors::{Cell, Chart, Island, IslandId, Map};
 use std::collections::HashSet;
 
 /// Island lookups on a [`Chart`]

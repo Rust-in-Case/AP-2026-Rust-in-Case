@@ -1,17 +1,19 @@
 mod apply;
-mod chart;
 mod chart_trait;
+mod generate;
 mod island;
-mod island_info;
+mod outcome;
 mod ship_info;
 mod validate;
 mod views;
 
 use apply::RicApply;
 pub use chart_trait::RicChart;
-pub use island::RicIslands;
-use island_info::IslandInfo;
-use ship_info::ShipInfo;
+pub(crate) use generate::ChartGenerator;
+use generate::IslandInfo;
+use island::RicIslands;
+use outcome::RicOutcome;
+pub(crate) use ship_info::ShipInfo;
 /*
 pub use validate::line;
 */

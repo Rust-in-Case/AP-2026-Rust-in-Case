@@ -1,14 +1,10 @@
 //! [`Chart`] implementation for [`RicChart`]
-use super::{IslandInfo, RicApply, RicValidate, RicViews, ShipInfo, ValidatedAction};
+use super::{ChartGenerator, IslandInfo, RicApply, RicOutcome, RicValidate, RicViews, ShipInfo, ValidatedAction};
 use crate::RicMap;
-use contractors::clues::Clue;
-use contractors::conformance::{Chart, GenError};
-use contractors::geometry::{Cell, Map};
-use contractors::messages::messages::info_types::{Action, Outcome};
-use contractors::shared::{IslandId, Params, Round, Seed, ShipId};
-use contractors::views::{Rejection, Report, ShipView, SpectatorView};
-use rand::{Rng, SeedableRng};
-use rand_chacha::ChaCha8Rng;
+use crate::contractors::{
+    Action, Cell, Chart, Clue, GenError, IslandId, Map, Outcome, Params, Rejection, Report, Round, Seed, ShipId,
+    ShipView, SpectatorView,
+};
 use std::collections::BTreeMap;
 
 /// Rust in Case [`Chart`]: the full, authoritative state of one game.
@@ -48,62 +44,44 @@ impl Chart for RicChart {
     /// # Panics
     ///
     /// If generation reaches clue assignment with at least one island,
-    /// while `RicChart::island_create` is unimplemented
+    /// while `ChartGenerator::island_create` is unimplemented
     fn generate(seed: Seed, params: &Params) -> Result<Self, GenError> {
-        // 1. Seed reproducible random generator from the generation stream (not wall clock).
-        let mut rng: ChaCha8Rng = ChaCha8Rng::seed_from_u64(seed);
-
         let radius = params.archipelago_radius;
 
         // 2. Create sea hex grid of `archipelago_radius` . Reject if radius ≤ `vision_range`.
         if radius <= params.vision_range {
             return Err(GenError::VisionRangeTooHigh);
         }
-        // dbg!("Passed 2");
 
-        let mut map = match Self::map_generate(radius) {
-            Ok(val) => val,
-            Err(error) => {
-                println!("{error:?}");
-                Self::empty_map()
-            }
-        };
-        // dbg!("Generated a map");
+        // 1. Seed reproducible random generator from the generation stream (not wall clock).
+        let mut generator = ChartGenerator::new(seed, *params, 3);
 
         // 3. Place `island_count` connected island footprints.
-        let island_fp = Self::island_place(&mut rng, &mut map, params.island_count)?;
-        // dbg!("Placed islands");
-
-        let retries = 3;
+        let island_fp = generator.island_place()?;
 
         // 4. Place `cliff_count` cliffs (must not touch islands or sea corners/adjacent cells)
-        Self::cliff_place(&mut rng, &mut map, params.cliff_count, retries)?;
-        // dbg!("Placed cliffs");
+        generator.cliff_place()?;
 
         // 5. Place `rock_count` rocks on clear water (never on corners or adjacent cells).
-        Self::rock_place(&mut rng, &mut map, params.rock_count, retries)?;
-        // dbg!("Placed rocks");
+        generator.rock_place()?;
 
         // 6. Connectivity Check: Verify clear water is fully connected without crossing rocks
-        if !Self::water_connected(&map) {
+        if !generator.water_connected() {
             return Err(GenError::WaterNotConnected);
         }
-        // dbg!("Water is connected");
 
         // 7. Treasure Placement: Select clear water cell not adjacent to land/corners. Retry if impossible.
-        let treasure = Self::treasure_place(&mut rng, &map)?;
+        let treasure = generator.treasure_place()?;
 
         // 8. Assign one CLUE to each Island (Section 4).
-        let clues: Vec<Clue> = Self::clues_generate(&mut rng, treasure, params.island_count, &map, map.corners())?;
-
-        let islands = Self::clues_assign(&island_fp, &clues, &mut rng, params);
-        // dbg!("Clues assigned");
+        let clues: Vec<Clue> = generator.clues_generate(treasure)?;
+        let islands = generator.clues_assign(&island_fp, &clues);
 
         // 9. Solvability Check: Verify full clue intersection equals exactly 1 cell. Advance seed and retry if failed
-        Self::solvable(&map, &clues, treasure)?;
-        // dbg!("Solvable!");
+        generator.solvable(&clues, treasure)?;
 
-        let ships = Self::ships_place(&map, params.hull_strength);
+        let ships = generator.ships_place();
+        let (map, w_seed) = generator.done();
 
         Ok(Self {
             map,
@@ -113,7 +91,7 @@ impl Chart for RicChart {
             islands,
             moored: BTreeMap::new(),
             treasure,
-            w_seed: rng.next_u64(),
+            w_seed,
             ships,
             alliances: vec![],
             proposals: vec![],
@@ -171,18 +149,7 @@ impl Chart for RicChart {
     }
 
     fn outcome(&self) -> Option<Outcome> {
-        if let Some(winner) = self.winner {
-            Some(Outcome::Declared {
-                winner,
-                treasure: self.treasure,
-            })
-        } else if self.round == self.params.round_cap {
-            Some(Outcome::RoundCap { ranking: self.rank() })
-        } else if self.ships.iter().all(|(_, info)| !info.ship_alive()) {
-            Some(Outcome::AllSunk { ranking: self.rank() })
-        } else {
-            None
-        }
+        self.outcome_calc()
     }
 
     fn params(&self) -> Params {

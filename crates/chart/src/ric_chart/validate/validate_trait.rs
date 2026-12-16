@@ -1,10 +1,6 @@
-use super::{RicChart, RicIslands, ShipInfo};
-use contractors::conformance::Chart;
-use contractors::geometry::{Cell, Direction, Map};
-use contractors::islandtrait::island::MoorResponse;
-use contractors::shared::{IslandId, ShipId};
-use contractors::views::Rejection;
-use contractors::wind::wind_at;
+use super::{ValidatedAction, line};
+use crate::contractors::{Cell, Chart, Direction, IslandId, Map, MoorResponse, Rejection, ShipId, wind_at};
+use crate::ric_chart::{RicChart, RicIslands, ShipInfo};
 
 /// Action-specific validation methods for a [`Chart`].
 ///
@@ -312,80 +308,4 @@ impl RicChart {
             Err(Rejection::CellOccupied)
         }
     }
-}
-
-use std::iter;
-
-/// Cells crossed by the straight line from `start` to `end`.
-///
-/// Excludes `start`, includes `end`, and yields cells in order from `start`.
-/// When the line runs exactly along an edge, both cells touching that edge are yielded.
-/// Yields nothing if `start == end`.
-pub fn line(start: Cell, end: Cell) -> impl Iterator<Item = Cell> {
-    let distance = start.distance(end);
-
-    // Convert the endpoints and deltas once, not on every step
-    let (start_q, start_r) = (f64::from(start.q), f64::from(start.r));
-    let delta_q = f64::from(end.q - start.q);
-    let delta_r = f64::from(end.r - start.r);
-    let len = f64::from(distance);
-
-    (1..=distance).flat_map(move |step| {
-        let t = f64::from(step) / len;
-        let q = start_q + delta_q * t;
-        let r = start_r + delta_r * t;
-
-        // Opposite nudges break ties on either side of an edge
-        let cell_a = round_cell(q + 0.000_001, r + 0.000_001);
-        let cell_b = round_cell(q - 0.000_001, r - 0.000_001);
-
-        let second = (cell_a.q != cell_b.q || cell_a.r != cell_b.r).then_some(cell_b);
-        iter::once(cell_a).chain(second)
-    })
-}
-
-/// Rounds fractional axial coordinates to the nearest hex.
-#[allow(clippy::cast_precision_loss)]
-#[allow(clippy::cast_possible_truncation)]
-fn round_cell(q: f64, r: f64) -> Cell {
-    let s = -q - r;
-    let (mut rq, mut rr, rs) = (q.round(), r.round(), s.round());
-    let (dq, dr, ds) = ((rq - q).abs(), (rr - r).abs(), (rs - s).abs());
-
-    // Recompute the component with the largest error so q + r + s == 0
-    if dq > dr && dq > ds {
-        rq = -rr - rs;
-    } else if dr > ds {
-        rr = -rq - rs;
-    }
-
-    Cell {
-        q: rq as i32,
-        r: rr as i32,
-    }
-}
-
-/// An action that passed [`RicValidate`] against the chart state it was checked on.
-///
-/// Only the validators build it, so holding one means the action was legal at check time.
-#[derive(Debug)]
-pub enum ValidatedAction {
-    /// `ship` sails to the neighbouring cell `to`.
-    Move { ship: ShipId, to: Cell },
-    /// `ship` moors at `island`.
-    Moor { ship: ShipId, island: IslandId },
-    /// `ship` asks the `island` it is moored at for a clue.
-    AskClue { ship: ShipId, island: IslandId },
-    /// `from` fires at `to`.
-    Bombard { from: ShipId, to: ShipId },
-    /// `from` proposes an alliance to `to`.
-    ProposeAlliance { from: ShipId, to: ShipId },
-    /// `to` accepts the alliance proposed by `from`.
-    AcceptAlliance { from: ShipId, to: ShipId },
-    /// `ship` leaves its alliance.
-    BreakAlliance { ship: ShipId },
-    /// `ship` declares it found the treasure.
-    Declare { ship: ShipId },
-    /// The ship does nothing this round.
-    Hold,
 }

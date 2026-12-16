@@ -1,5 +1,5 @@
 use super::{RicMap, RicMapErr};
-use contractors::geometry::{Cell, Map, Terrain};
+use crate::contractors::{Cell, Map, Terrain};
 use std::fmt::Debug;
 
 /// Trait for updating cells without recreating a new [`Map`] every time

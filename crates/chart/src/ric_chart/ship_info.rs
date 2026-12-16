@@ -1,6 +1,4 @@
-use contractors::clues::Clue;
-use contractors::geometry::{Cell, Direction};
-use contractors::shared::Round;
+use crate::contractors::{Cell, Clue, Direction, Round};
 use std::collections::BTreeSet;
 
 /// Chart-side state of one ship.

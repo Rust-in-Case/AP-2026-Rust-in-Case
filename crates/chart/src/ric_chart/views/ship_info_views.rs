@@ -1,5 +1,4 @@
-use contractors::shared::ShipId;
-use contractors::views::{KeyedSource, ShipView};
+use crate::contractors::{KeyedSource, ShipId, ShipView};
 
 type VecShipViews = Vec<(ShipId, Option<ShipView>)>;
 

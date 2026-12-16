@@ -1,15 +1,8 @@
-#[must_use]
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+#![deny(unsafe_code)]
+#![deny(clippy::pedantic)]
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+mod shipyard;
+mod whisper_atoll;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+pub use shipyard::ShipyardIsland;
+pub use whisper_atoll::WhisperAtoll;

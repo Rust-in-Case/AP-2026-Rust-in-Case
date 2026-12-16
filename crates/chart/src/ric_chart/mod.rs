@@ -9,10 +9,11 @@ mod views;
 
 use apply::RicApply;
 pub use chart_trait::RicChart;
-use generate::{ChartGenerator, IslandInfo};
+pub(crate) use generate::ChartGenerator;
+use generate::IslandInfo;
 use island::RicIslands;
 use outcome::RicOutcome;
-use ship_info::ShipInfo;
+pub(crate) use ship_info::ShipInfo;
 /*
 pub use validate::line;
 */

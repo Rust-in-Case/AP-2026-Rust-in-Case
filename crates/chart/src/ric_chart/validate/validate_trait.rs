@@ -122,7 +122,7 @@ impl RicValidate for RicChart {
             return Err(Rejection::NotANeighbour);
         }
 
-        let move_dir = Self::valid_direction(&info, to)?;
+        let move_dir = Self::valid_direction(info, to)?;
         let wind_dir = wind_at(self.weather_seed(), self.round());
 
         // Ship wants to move against the wind
@@ -262,14 +262,14 @@ impl RicChart {
     ///
     /// - [`Rejection::OutsideArchipelago`] if `ship` does not exist.
     /// - [`Rejection::TargetHasSunk`] if `ship` is sunk.
-    fn ship_exists_alive(&self, ship: ShipId) -> Result<ShipInfo, Rejection> {
+    fn ship_exists_alive(&self, ship: ShipId) -> Result<&ShipInfo, Rejection> {
         let Some(info) = self.ships.get(&ship) else {
             return Err(Rejection::OutsideArchipelago);
         };
 
         // Ship is dead
         if info.ship_alive() {
-            Ok(info.clone())
+            Ok(info)
         } else {
             Err(Rejection::TargetHasSunk)
         }

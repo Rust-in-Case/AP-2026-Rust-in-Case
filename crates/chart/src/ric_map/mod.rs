@@ -4,6 +4,6 @@ mod map;
 mod map_trait;
 mod mutable;
 
-pub(crate) use errors::RicMapErr;
-pub(crate) use map_trait::RicMap;
-pub(crate) use mutable::MapUpdatableCells;
+pub use errors::RicMapErr;
+pub use map_trait::RicMap;
+pub use mutable::MapUpdatableCells;

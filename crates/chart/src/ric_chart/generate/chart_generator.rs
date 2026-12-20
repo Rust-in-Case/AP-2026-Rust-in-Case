@@ -59,15 +59,14 @@ impl ChartGenerator {
     /// [`GenError::CantPlace`] with [`GenErrItem::Island`] if a picked cell has land around it
     /// or no clear cell is left.
     pub fn island_place(&mut self) -> Result<BTreeMap<IslandId, Vec<Cell>>, GenError> {
-        let excluded = self.cells_excluded();
+        let corners = self.map.corners();
         let map = &mut self.map;
         let rng = &mut self.rng;
 
         let mut island_ids = BTreeMap::new();
+        let mut candidates: Vec<Cell> = map.clear_cells().filter(|&c| !Self::near_corner(&corners, c)).collect();
 
         for _ in 0..self.params.island_count {
-            let candidates: Vec<Cell> = map.clear_cells().filter(|c| !excluded.contains(c)).collect();
-
             if candidates.is_empty() {
                 return Err(GenError::CantPlace {
                     item: GenErrItem::Island,
@@ -122,13 +121,14 @@ impl ChartGenerator {
                 island_id = IslandId(rng.random());
             }
 
-            for island in &island_selected {
-                if let Err(error) = map.update_cell(*island, Terrain::Island(island_id)) {
+            for &island in &island_selected {
+                if let Err(error) = map.update_cell(island, Terrain::Island(island_id)) {
                     println!("{error:?}");
                     return Err(GenError::CantPlace {
                         item: GenErrItem::Island,
                     });
                 }
+                candidates.retain(|&c| c != island);
             }
 
             island_ids.insert(island_id, island_selected);
@@ -152,13 +152,13 @@ impl ChartGenerator {
     ///
     /// [`GenError::CantPlace`] with [`GenErrItem::Cliff`] if a cliff cannot be placed within `retries` picks
     pub fn cliff_place(&mut self) -> Result<(), GenError> {
-        let excluded = self.cells_excluded();
+        let corners = self.map.corners();
         let map = &mut self.map;
         let rng = &mut self.rng;
 
-        for _ in 0..self.params.cliff_count {
-            let candidates: Vec<Cell> = map.clear_cells().filter(|c| !excluded.contains(c)).collect();
+        let mut candidates: Vec<Cell> = map.clear_cells().filter(|&c| !Self::near_corner(&corners, c)).collect();
 
+        for _ in 0..self.params.cliff_count {
             let cliff_cell = (0..self.retries).find_map(|_| {
                 let cliff_candidate = candidates.choose(rng)?;
 
@@ -169,18 +169,20 @@ impl ChartGenerator {
                     .then_some(cliff_candidate)
             });
 
-            let Some(cliff_selected) = cliff_cell else {
+            let Some(&cliff_selected) = cliff_cell else {
                 return Err(GenError::CantPlace {
                     item: GenErrItem::Cliff,
                 });
             };
 
-            if let Err(error) = map.update_cell(*cliff_selected, Terrain::Cliff) {
+            if let Err(error) = map.update_cell(cliff_selected, Terrain::Cliff) {
                 println!("{error:?}");
                 return Err(GenError::CantPlace {
                     item: GenErrItem::Cliff,
                 });
             }
+
+            candidates.retain(|&c| c != cliff_selected);
         }
 
         Ok(())
@@ -192,27 +194,29 @@ impl ChartGenerator {
     ///
     /// [`GenError::CantPlace`] with [`GenErrItem::Rock`] if no clear cell is left or `retries` is `0`
     pub fn rock_place(&mut self) -> Result<(), GenError> {
-        let excluded = self.cells_excluded();
+        let corners = self.map.corners();
         let map = &mut self.map;
         let rng = &mut self.rng;
 
-        for _ in 0..self.params.rock_count {
-            let candidates: Vec<Cell> = map.clear_cells().filter(|c| !excluded.contains(c)).collect();
+        let mut candidates: Vec<Cell> = map.clear_cells().filter(|&c| !Self::near_corner(&corners, c)).collect();
 
+        for _ in 0..self.params.rock_count {
             let rock_cell = (0..self.retries).find_map(|_| {
                 let rock_candidate = candidates.choose(rng)?;
 
                 Some(rock_candidate)
             });
 
-            let Some(rock_selected) = rock_cell else {
+            let Some(&rock_selected) = rock_cell else {
                 return Err(GenError::CantPlace { item: GenErrItem::Rock });
             };
 
-            if let Err(error) = map.update_cell(*rock_selected, Terrain::Rock) {
+            if let Err(error) = map.update_cell(rock_selected, Terrain::Rock) {
                 println!("{error:?}");
                 return Err(GenError::CantPlace { item: GenErrItem::Rock });
             }
+
+            candidates.retain(|&c| c != rock_selected);
         }
 
         Ok(())
@@ -239,7 +243,7 @@ impl ChartGenerator {
 
         while let Some(cell) = queue.pop_front() {
             for next in cell.ring(1) {
-                if map.contains(next) && map.is_water(next) && visited.insert(next) {
+                if map.is_water(next) && visited.insert(next) {
                     queue.push_back(next);
                 }
             }
@@ -268,18 +272,18 @@ impl ChartGenerator {
     /// Water cells that can hold the treasure: not a rock, not a corner or next to one,
     /// and with no land around them
     pub fn treasure_candidates(&self) -> Vec<Cell> {
-        let excluded = self.cells_excluded();
+        let corners = self.map.corners();
         let map = &self.map;
 
         map.water_cells()
-            .filter(|c| {
+            .filter(|&c| {
                 // Not a corner not adjacent to one
                 // Nor a rock
-                if excluded.contains(c) || map.terrain(*c).is_some_and(|t| t == Terrain::Rock) {
+                if Self::near_corner(&corners, c) || map.terrain(c).is_some_and(|t| t == Terrain::Rock) {
                     false
                 } else {
                     c.ring(1)
-                        .filter(|c_neib| map.contains(*c_neib))
+                        .filter(|&c_neib| map.contains(c_neib))
                         .all(|c_neib| !map.is_land(c_neib))
                 }
             })
@@ -379,15 +383,8 @@ impl ChartGenerator {
     }
 
     /// List of corners and adjacent cells
-    fn cells_excluded(&self) -> BTreeSet<Cell> {
-        let mut excluded = BTreeSet::new();
-
-        for cell in self.map.corners() {
-            excluded.insert(cell);
-            excluded.extend(cell.ring(1));
-        }
-
-        excluded
+    fn near_corner(corners: &[Cell; 6], cell: Cell) -> bool {
+        corners.iter().any(|&corner| corner.distance(cell) <= 1)
     }
 
     /// Generates a random [`Clue`] that holds for `treasure`

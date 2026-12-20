@@ -1,6 +1,6 @@
 use super::{ShipInfoViews, ShipPositions};
 use crate::RicChart;
-use crate::contractors::{Chart, ShipId, ShipStatus, ShipView, SpectatorView};
+use crate::contractors::{Cell, Chart, ShipId, ShipStatus, ShipView, SpectatorView};
 
 /// Builds the views a [`Chart`] hands to ships and spectators
 pub trait RicViews: Chart {
@@ -45,11 +45,17 @@ impl RicViews for RicChart {
     }
 
     fn view_spectator(&self) -> SpectatorView {
+        let ships: Vec<(ShipId, Option<Cell>)> = self
+            .ships
+            .iter()
+            .map(|(ship, info)| (*ship, Some(info.position)))
+            .collect();
+
         let views: Vec<(ShipId, Option<ShipView>)> =
             self.ships.keys().map(|ship| (*ship, self.view_for(*ship))).collect();
 
         SpectatorView {
-            ship_position: Box::new(ShipPositions::new()),
+            ship_position: Box::new(ShipPositions::from(ships)),
             ship_views: Box::new(ShipInfoViews::from(views)),
             events: vec![],
         }

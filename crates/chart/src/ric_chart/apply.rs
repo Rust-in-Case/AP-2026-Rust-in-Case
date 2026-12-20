@@ -1,5 +1,5 @@
 use super::RicChart;
-use crate::contractors::{Cell, Chart, IslandId, Map, ShipId, Terrain};
+use crate::contractors::{Cell, Chart, IslandId, IslandResponse, Map, ShipId, Terrain};
 
 pub trait RicApply: Chart {
     fn apply_move(&mut self, ship: ShipId, to: Cell);
@@ -29,6 +29,10 @@ impl RicApply for RicChart {
         ship_info.position = to;
         ship_info.damage(damage, round);
 
+        if !ship_info.ship_alive() {
+            return;
+        }
+
         let Some(island_id) = self.moored.get(&ship) else {
             return;
         };
@@ -41,12 +45,44 @@ impl RicApply for RicChart {
         self.moored.remove_entry(&ship);
     }
 
-    fn apply_moor(&mut self, _ship: ShipId, _island: IslandId) {
-        todo!();
+    fn apply_moor(&mut self, ship: ShipId, island: IslandId) {
+        let Some(island_info) = self.islands.get_mut(&island) else {
+            return;
+        };
+
+        island_info.island_mut().moor(ship);
+        self.moored.insert(ship, island);
     }
 
-    fn apply_askclue(&mut self, _ship: ShipId, _island: IslandId) {
-        todo!();
+    fn apply_askclue(&mut self, ship: ShipId, island: IslandId) {
+        let Some(ship_info) = self.ships.get_mut(&ship) else {
+            return;
+        };
+
+        let Some(island_info) = self.islands.get_mut(&island) else {
+            return;
+        };
+
+        let resp = island_info.island_mut().ask_clue(ship);
+
+        match resp {
+            IslandResponse::NothingMore => {
+                todo!()
+            }
+            IslandResponse::Refused => {
+                todo!()
+            }
+            IslandResponse::Wait(_time) => {
+                todo!()
+            }
+            IslandResponse::Respond(clue) => {
+                let full = self.clues.contains(&clue);
+                ship_info.clue_learn(clue, full);
+            }
+            _ => {
+                todo!()
+            }
+        }
     }
 
     fn apply_bombard(&mut self, _from: ShipId, _to: ShipId) {

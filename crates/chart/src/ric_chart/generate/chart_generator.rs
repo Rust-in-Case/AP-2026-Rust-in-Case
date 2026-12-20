@@ -1,6 +1,6 @@
 use super::IslandInfo;
 use crate::contractors::{
-    Axis, Bound, Cell, Clue, GenErrItem, GenError, Island, IslandId, Map, Params, Seed, ShipId, Terrain,
+    Axis, Bound, Cell, Clue, GenErrItem, GenError, Island, IslandId, IslandInit, Map, Params, Seed, ShipId, Terrain,
 };
 use crate::ric_chart::ShipInfo;
 use crate::{MapUpdatableCells, RicMap};
@@ -359,8 +359,7 @@ impl ChartGenerator {
             .iter()
             .zip(clues)
             .map(|((id, footprint), &clue)| {
-                let seed: Seed = self.rng.random();
-                let island = Self::island_create(*id, clue, seed, self.params);
+                let island = self.island_create(clue);
 
                 (*id, IslandInfo::new(footprint, island))
             })
@@ -502,7 +501,24 @@ impl ChartGenerator {
     /// # Panics
     ///
     /// Always: not implemented yet
-    fn island_create(_island_id: IslandId, _clue: Clue, _seed: Seed, _params: Params) -> Box<dyn Island> {
-        todo!()
+    fn island_create(&mut self, clue: Clue) -> Box<dyn Island> {
+        use island::{ShipyardIsland, WhisperAtoll};
+
+        let n_islands: u8 = 2;
+        let islands = self.rng.random_range(0..n_islands);
+        let seed: Seed = self.rng.random();
+
+        match islands {
+            1 => Box::new(ShipyardIsland::new(IslandInit {
+                clue,
+                seed,
+                params: self.params,
+            })),
+            _ => Box::new(WhisperAtoll::new(IslandInit {
+                clue,
+                seed,
+                params: self.params,
+            })),
+        }
     }
 }

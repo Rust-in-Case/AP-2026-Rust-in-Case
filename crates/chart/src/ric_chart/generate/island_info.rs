@@ -2,8 +2,7 @@ use crate::contractors::{Cell, Island};
 
 /// An island and the cells it covers
 pub struct IslandInfo {
-    /// Cells of the island, never empty when built by the chart
-    pub footprint: Vec<Cell>,
+    footprint: Vec<Cell>,
     island: Box<dyn Island>,
 }
 
@@ -24,5 +23,10 @@ impl IslandInfo {
             footprint: footprint.to_owned(),
             island,
         }
+    }
+
+    /// Island footprint
+    pub fn footprint(&self) -> &Vec<Cell> {
+        &self.footprint
     }
 }

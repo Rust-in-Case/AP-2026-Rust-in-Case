@@ -17,7 +17,7 @@ pub struct RicChart {
     /// Current round, starting at `0`
     round: Round,
     /// The full-strength clue of each island
-    clues: Vec<Clue>,
+    pub(super) clues: Vec<Clue>,
     /// Islands by id
     pub(super) islands: BTreeMap<IslandId, IslandInfo>,
     /// Island each moored ship is at
@@ -41,10 +41,6 @@ pub struct RicChart {
 impl Chart for RicChart {
     type ValidatedAction = ValidatedAction;
 
-    /// # Panics
-    ///
-    /// If generation reaches clue assignment with at least one island,
-    /// while `ChartGenerator::island_create` is unimplemented
     fn generate(seed: Seed, params: &Params) -> Result<Self, GenError> {
         let radius = params.archipelago_radius;
 
@@ -134,9 +130,14 @@ impl Chart for RicChart {
 
     /// # Panics
     ///
-    /// Always: not implemented yet
+    /// Always: not fully implemented yet
     fn advance_round(&mut self) -> Vec<Report> {
         self.round += 1;
+
+        self.islands
+            .iter_mut()
+            .for_each(|(_, info)| info.island_mut().round_advance(self.round));
+
         todo!()
     }
 

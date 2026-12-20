@@ -21,7 +21,7 @@ dependencies = [
 [[package]]
 name = "ap-2026-common-code"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=e5ff349#e5ff3494eead278892b7325f2df099146ce2e795"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe#ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe"
 dependencies = [
  "ap-2026-common-code-clues",
  "ap-2026-common-code-conformance",
@@ -38,7 +38,7 @@ dependencies = [
 [[package]]
 name = "ap-2026-common-code-clues"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=e5ff349#e5ff3494eead278892b7325f2df099146ce2e795"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe#ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe"
 dependencies = [
  "ap-2026-common-code-geometry",
 ]
@@ -46,7 +46,7 @@ dependencies = [
 [[package]]
 name = "ap-2026-common-code-conformance"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=e5ff349#e5ff3494eead278892b7325f2df099146ce2e795"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe#ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe"
 dependencies = [
  "ap-2026-common-code-clues",
  "ap-2026-common-code-geometry",
@@ -61,7 +61,7 @@ dependencies = [
 [[package]]
 name = "ap-2026-common-code-geometry"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=e5ff349#e5ff3494eead278892b7325f2df099146ce2e795"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe#ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe"
 dependencies = [
  "ap-2026-common-code-shared",
  "thiserror",
@@ -70,7 +70,7 @@ dependencies = [
 [[package]]
 name = "ap-2026-common-code-islandtrait"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=e5ff349#e5ff3494eead278892b7325f2df099146ce2e795"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe#ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe"
 dependencies = [
  "ap-2026-common-code-clues",
  "ap-2026-common-code-shared",
@@ -79,7 +79,7 @@ dependencies = [
 [[package]]
 name = "ap-2026-common-code-logging"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=e5ff349#e5ff3494eead278892b7325f2df099146ce2e795"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe#ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe"
 dependencies = [
  "ap-2026-common-code-shared",
  "tracing",
@@ -89,10 +89,11 @@ dependencies = [
 [[package]]
 name = "ap-2026-common-code-messages"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=e5ff349#e5ff3494eead278892b7325f2df099146ce2e795"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe#ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe"
 dependencies = [
  "ap-2026-common-code-clues",
  "ap-2026-common-code-geometry",
+ "ap-2026-common-code-logging",
  "ap-2026-common-code-shared",
  "ap-2026-common-code-views",
  "crossbeam-channel",
@@ -101,12 +102,12 @@ dependencies = [
 [[package]]
 name = "ap-2026-common-code-shared"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=e5ff349#e5ff3494eead278892b7325f2df099146ce2e795"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe#ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe"
 
 [[package]]
 name = "ap-2026-common-code-shiptrait"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=e5ff349#e5ff3494eead278892b7325f2df099146ce2e795"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe#ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe"
 dependencies = [
  "ap-2026-common-code-geometry",
  "ap-2026-common-code-messages",
@@ -116,7 +117,7 @@ dependencies = [
 [[package]]
 name = "ap-2026-common-code-views"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=e5ff349#e5ff3494eead278892b7325f2df099146ce2e795"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe#ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe"
 dependencies = [
  "ap-2026-common-code-clues",
  "ap-2026-common-code-geometry",
@@ -127,7 +128,7 @@ dependencies = [
 [[package]]
 name = "ap-2026-common-code-wind"
 version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=e5ff349#e5ff3494eead278892b7325f2df099146ce2e795"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?rev=ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe#ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe"
 dependencies = [
  "ap-2026-common-code-geometry",
  "ap-2026-common-code-shared",
@@ -163,6 +164,7 @@ name = "chart"
 version = "0.1.0"
 dependencies = [
  "ap-2026-common-code",
+ "island",
  "rand",
  "rand_chacha",
  "thiserror",

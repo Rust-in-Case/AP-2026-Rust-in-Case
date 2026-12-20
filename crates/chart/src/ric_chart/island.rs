@@ -26,7 +26,7 @@ impl RicIslands for RicChart {
         self.islands
             .get(&island)
             .into_iter()
-            .flat_map(|info| info.footprint.iter())
+            .flat_map(|info| info.footprint().iter())
             .flat_map(|cliff| cliff.ring(1))
             .filter(move |n| self.map().contains(*n) && self.map().is_water(*n) && visited.insert(*n))
     }

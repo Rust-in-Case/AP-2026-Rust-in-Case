@@ -9,6 +9,7 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+island = { path = '../island' }
 contractors = { workspace = true }
 rand = { workspace = true }
 rand_chacha = { workspace = true }

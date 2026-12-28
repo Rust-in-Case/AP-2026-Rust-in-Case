@@ -395,7 +395,9 @@ impl ChartGenerator {
         // Clue::Within
         if clue_type == 0 {
             let centre = self.cell_random(treasure, radius);
-            let max_dist = corners.map(|c| centre.distance(c)).iter().max().unwrap().to_owned();
+            let Some(max_dist) = corners.iter().map(|&c| centre.distance(c)).max() else {
+                return self.clue_single_gen(treasure, radius);
+            };
 
             let min_dist = centre.distance(treasure);
 

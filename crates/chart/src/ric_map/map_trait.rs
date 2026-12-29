@@ -3,7 +3,7 @@ use crate::contractors::{Cell, Map, Terrain};
 use std::collections::BTreeMap;
 
 /// The [`Map`], used in [`RicChart`]
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Default)]
 pub struct RicMap {
     pub(super) radius: u32,
     pub(super) cells: BTreeMap<Cell, Terrain>,
@@ -43,18 +43,16 @@ impl Map for RicMap {
     }
 
     fn water_cells(&self) -> impl Iterator<Item = Cell> + '_ {
-        Cell { q: 0, r: 0 }
-            .disc(self.radius())
-            .filter(|&cell| self.is_water(cell))
+        self.cells
+            .iter()
+            .filter(|&(_, &terrain)| terrain.is_water())
+            .map(|(&cell, _)| cell)
     }
 
     fn clear_cells(&self) -> impl Iterator<Item = Cell> + '_ {
-        Cell { q: 0, r: 0 }.disc(self.radius()).filter(|cell| {
-            if let Some(&terr) = self.cells.get(cell) {
-                terr == Terrain::Clear
-            } else {
-                false
-            }
-        })
+        self.cells
+            .iter()
+            .filter(|&(_, &terrain)| terrain == Terrain::Clear)
+            .map(|(&cell, _)| cell)
     }
 }

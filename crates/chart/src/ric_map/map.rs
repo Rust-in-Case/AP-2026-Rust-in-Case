@@ -37,10 +37,7 @@ impl RicMap {
 
     /// An empty [`RicMap`], useful for recovering errors
     pub fn empty() -> Self {
-        Self {
-            radius: 0,
-            cells: BTreeMap::new(),
-        }
+        Self::default()
     }
 
     /// Creates a new [`RicMap`] given a radius
@@ -53,10 +50,10 @@ impl RicMap {
         let cells: BTreeMap<Cell, Terrain> = Self::cells_generate(radius)?;
 
         let center = Cell { q: 0, r: 0 };
-        let _ = cells
+        cells
             .iter()
             .all(|(c, _)| c.distance(center) <= radius)
-            .ok_or(RicMapErr::CellsOutside);
+            .ok_or(RicMapErr::CellsOutside)?;
 
         Ok(Self { radius, cells })
     }

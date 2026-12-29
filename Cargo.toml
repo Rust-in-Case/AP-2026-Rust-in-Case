@@ -19,14 +19,16 @@ rust-version = "1.98.1"
 unsafe_code = "forbid"
 
 [workspace.lints.clippy]
-pedantic = "deny"
+pedantic = { level = "deny", priority = -1 }
 missing_panics_doc = "deny"
+unwrap_used = "warn"
+expect_used = "warn"
 
 [workspace.dependencies]
 contractors = {
   git = "https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git", 
   package = "ap-2026-common-code",
-  rev = "ab2cbfa4dd3a9ab25687eff3f8655ca97fbb4abe"
+  rev = "212c137e8a68775b872cb2e96024ecc42d62881c"
 }
 rand = "0.10.4"
 rand_chacha = "0.10.0"

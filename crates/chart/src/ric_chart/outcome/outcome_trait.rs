@@ -32,6 +32,7 @@ impl RicChart {
     /// # Panics
     ///
     /// If the chart does not hold exactly 6 ships
+    #[expect(clippy::expect_used, reason = "a chart always holds 6 ships, one per map corner")]
     fn rank(&self) -> [ShipStanding; 6] {
         // Needed to order the ships
         let ships: BTreeSet<Ranking> = self

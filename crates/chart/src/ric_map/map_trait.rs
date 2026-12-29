@@ -45,14 +45,14 @@ impl Map for RicMap {
     fn water_cells(&self) -> impl Iterator<Item = Cell> + '_ {
         self.cells
             .iter()
-            .filter(|(_, terrain)| terrain.is_water())
-            .map(|(cell, _)| *cell)
+            .filter(|&(_, &terrain)| terrain.is_water())
+            .map(|(&cell, _)| cell)
     }
 
     fn clear_cells(&self) -> impl Iterator<Item = Cell> + '_ {
         self.cells
             .iter()
-            .filter(|(_, terrain)| **terrain == Terrain::Clear)
-            .map(|(cell, _)| *cell)
+            .filter(|&(_, &terrain)| terrain == Terrain::Clear)
+            .map(|(&cell, _)| cell)
     }
 }

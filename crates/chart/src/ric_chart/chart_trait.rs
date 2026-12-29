@@ -184,7 +184,6 @@ impl Chart for RicChart {
 
         for clue in clues {
             let full = self.clues.contains(clue);
-
             info.clue_learn(*clue, full);
         }
     }
